@@ -20,7 +20,10 @@ async function launchBrowser(): Promise<Browser> {
   return puppeteer.launch({
     executablePath,
     headless: true,
-    args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage', '--font-render-hinting=none'],
+    args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage', '--font-render-hinting=none',
+      // The profile lives in /tmp, a RAM tmpfs: left on, the component updater filled it with
+      // ~400 MB of CRL sets and TTS models over two weeks and the host ran out of memory.
+      '--disable-component-update'],
   })
 }
 
