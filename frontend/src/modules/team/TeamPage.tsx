@@ -1,6 +1,6 @@
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTableFit } from '@/shared/components/ui/table'
-import { Ellipsis, Mail, MessageSquare, UserPlus } from 'lucide-react'
+import { Ellipsis, Eye, Mail, MessageSquare, UserPlus } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
@@ -18,6 +18,7 @@ import { Skeleton } from '@/shared/components/ui/skeleton'
 import { StatePill, type StateTone } from '@/shared/components/ui/state-pill'
 import { Tooltip } from '@/shared/components/ui/tooltip'
 import { ApiTokensAdminSection } from './ApiTokensAdminSection'
+import { MemberAccessDialog } from './MemberAccessDialog'
 import { useDebounced } from '@/shared/hooks/use-debounced'
 import { useMe } from '@/shared/hooks/use-me'
 import { inviteExpired, memberName, TEAM_QUERY_KEY, useTeamMembers, type TeamMember } from '@/shared/hooks/use-team'
@@ -136,6 +137,7 @@ export function TeamPage() {
   const [search, setSearch] = useState('')
   const [inviting, setInviting] = useState(false)
   const [editing, setEditing] = useState<TeamMember | null>(null)
+  const [inspecting, setInspecting] = useState<TeamMember | null>(null)
   const [deleting, setDeleting] = useState<TeamMember | null>(null)
   const [sentReset, setSentReset] = useState<{ id: string; email: string } | null>(null)
   const debouncedSearch = useDebounced(search, 200)
@@ -143,7 +145,7 @@ export function TeamPage() {
   const members = useTeamMembers()
   const roles = useQuery({
     queryKey: ['access', 'matrix'],
-    queryFn: () => api.get<{ roles: { id: string; name: string; kind: string }[] }>('/api/access/matrix'),
+    queryFn: () => api.get<{ roles: { id: string; name: string; kind: string; features: string[] }[] }>('/api/access/matrix'),
     enabled: canManage,
   })
 
@@ -160,6 +162,7 @@ export function TeamPage() {
 
   const list = members.data ?? []
   const mailboxesByMember = new Map(list.map((member, index) => [member.id, mailboxQueries[index]?.data?.identityKeys ?? []]))
+  const rolesById = new Map((roles.data?.roles ?? []).map((role) => [role.id, role]))
   const needle = normalizeForSearch(debouncedSearch.trim())
   const filtered = needle
     ? list.filter((m) => normalizeForSearch(`${memberName(m)} ${m.email} ${m.role?.name ?? ''}`).includes(needle))
@@ -316,6 +319,8 @@ export function TeamPage() {
                   {filtered.map((member) => {
                     const boxes = mailboxesByMember.get(member.id) ?? []
                     const isAdmin = member.role?.kind === 'admin'
+                    const roleData = member.role ? rolesById.get(member.role.id) : undefined
+                    const emailDisabledOnRole = !isAdmin && boxes.length > 0 && roleData !== undefined && !roleData.features.includes('email.view')
                     return (
                       <tr key={member.id} className="border-t">
                         <td className="w-full max-w-0 py-2 pr-3">
@@ -338,7 +343,12 @@ export function TeamPage() {
                             (member.role?.name ?? '—')
                           )}
                         </td>
-                        <td className="tbl-lg py-2 pr-3 text-muted-foreground">{isAdmin ? t('common:labels.all') : boxes.length > 0 ? boxes.join(', ') : t('team:members.none')}</td>
+                        <td className="tbl-lg py-2 pr-3 text-muted-foreground">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span>{isAdmin ? t('common:labels.all') : boxes.length > 0 ? boxes.join(', ') : t('team:members.none')}</span>
+                            {emailDisabledOnRole ? <StatePill tone="warning">{t('team:members.emailDisabledOnRole')}</StatePill> : null}
+                          </div>
+                        </td>
                         <td className="tbl-md py-2 pr-3">
                           <MemberState member={member} />
                         </td>
@@ -363,6 +373,19 @@ export function TeamPage() {
                               </Button>
                             ) : null}
                           </span>
+                          {canManage ? (
+                            <Tooltip content={t('team:access.inspectTooltip')}>
+                              <Button
+                                variant="ghost"
+                                size="icon-sm"
+                                className="mr-0.5 align-middle"
+                                onClick={() => setInspecting(member)}
+                              >
+                                <Eye className="h-4 w-4" aria-hidden="true" />
+                                <span className="sr-only">{t('team:access.inspectAction', { member: memberName(member) })}</span>
+                              </Button>
+                            </Tooltip>
+                          ) : null}
                           {canManage || (canAssignFolders && member.status === 'disabled') ? (
                             <DropdownMenu>
                               <DropdownMenuTrigger className={cn(buttonVariants({ variant: 'ghost', size: 'icon-sm' }), 'align-middle')}>
@@ -417,6 +440,7 @@ export function TeamPage() {
 
       <InviteDialog open={inviting} onOpenChange={setInviting} roleOptions={roleOptions} onInvited={refresh} />
       <EditMemberDialog member={editing} onClose={() => setEditing(null)} roleOptions={roleOptions} onSaved={refresh} />
+      <MemberAccessDialog member={inspecting} onClose={() => setInspecting(null)} />
       <AssignFoldersDialog from={assigning} members={list} onClose={() => setAssigning(null)} />
       <ConfirmDialog
         open={Boolean(deleting)}

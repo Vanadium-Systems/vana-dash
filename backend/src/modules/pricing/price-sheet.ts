@@ -1,3 +1,5 @@
+import { INTL_TAG, type Locale } from '../../shared/lib/locale.js'
+import { currentLocale } from '../../shared/lib/request-context.js'
 import { calculatePrice } from './calc.js'
 import type { PricingCalculateInput, PricingConfig } from './schema.js'
 
@@ -19,8 +21,8 @@ function esc(value: string): string {
   return value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 }
 
-function fmt(n: number): string {
-  return `${new Intl.NumberFormat('ro-RO', { maximumFractionDigits: 2 }).format(n)} EUR`
+function fmt(n: number, intlTag: string): string {
+  return `${new Intl.NumberFormat(intlTag, { maximumFractionDigits: 2 }).format(n)} EUR`
 }
 
 function addonLabel(addons: PricingConfig['addons'], key: string): string {
@@ -71,8 +73,9 @@ function configSummary(input: PricingCalculateInput): string {
   return `${input.opDesktop} desktop, ${input.opMobil} mobil, ${input.puncte} puncte, ${input.documente} doc/lună`
 }
 
-export function renderPriceSheetHtml(config: PricingConfig, platformName: string): string {
-  const dateLabel = new Date().toLocaleDateString('ro-RO', { day: 'numeric', month: 'long', year: 'numeric' })
+export function renderPriceSheetHtml(config: PricingConfig, platformName: string, locale: Locale = currentLocale()): string {
+  const intlTag = INTL_TAG[locale] ?? 'ro-RO'
+  const dateLabel = new Date().toLocaleDateString(intlTag, { day: 'numeric', month: 'long', year: 'numeric' })
 
   const bundleRows = config.bundles
     .map((b) => {
@@ -81,8 +84,8 @@ export function renderPriceSheetHtml(config: PricingConfig, platformName: string
       return `
       <tr>
         <td class="pachet"><strong>${esc(b.label)}</strong><div class="config-sub">${configSummary(input)}</div></td>
-        <td class="num">${fmt(result.totalMonthly)}/lună</td>
-        <td class="num">${fmt(result.onboardingTotal)}</td>
+        <td class="num">${fmt(result.totalMonthly, intlTag)}/lună</td>
+        <td class="num">${fmt(result.onboardingTotal, intlTag)}</td>
         <td>${b.addonKeys.map((k) => esc(addonLabel(config.addons, k))).join(', ') || '—'}</td>
       </tr>`
     })

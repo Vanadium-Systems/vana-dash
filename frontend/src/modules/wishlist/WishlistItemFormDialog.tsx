@@ -11,7 +11,8 @@ import { useConfirm } from '@/shared/components/ui/confirm-dialog'
 import { parseRoDecimal } from '@/shared/lib/utils'
 import { Select } from '@/shared/components/ui/select'
 import { t } from '@/shared/lib/i18n'
-import { BASE_CURRENCY } from '@/shared/lib/locale'
+import { BASE_CURRENCY, DISPLAY_CURRENCIES } from '@/shared/lib/locale'
+import { useMe } from '@/shared/hooks/use-me'
 import { toastError } from '@/shared/lib/errors'
 
 
@@ -27,12 +28,17 @@ interface WishlistItemFormDialogProps {
 export function WishlistItemFormDialog({ open, onOpenChange, item, defaultScope }: WishlistItemFormDialogProps) {
   const confirm = useConfirm()
   const queryClient = useQueryClient()
+  const { session } = useMe()
+  const defaultCurrency = session?.tenant?.currency ?? BASE_CURRENCY
+  const currencies = (DISPLAY_CURRENCIES as readonly string[]).includes(defaultCurrency)
+    ? DISPLAY_CURRENCIES
+    : [defaultCurrency, ...DISPLAY_CURRENCIES]
   const [title, setTitle] = useState('')
   const [category, setCategory] = useState<WishlistCategory>('necesitate')
   const [scope, setScope] = useState<WishlistScope>('personal')
   const [priority, setPriority] = useState<WishlistPriority>('medium')
   const [estimatedPrice, setEstimatedPrice] = useState('')
-  const [currency, setCurrency] = useState<string>(BASE_CURRENCY)
+  const [currency, setCurrency] = useState<string>(defaultCurrency)
   const [link, setLink] = useState('')
 
   useEffect(() => {
@@ -42,9 +48,9 @@ export function WishlistItemFormDialog({ open, onOpenChange, item, defaultScope 
     setScope(item?.scope ?? defaultScope ?? 'personal')
     setPriority(item?.priority ?? 'medium')
     setEstimatedPrice(item?.estimatedPrice ?? '')
-    setCurrency(item?.currency ?? BASE_CURRENCY)
+    setCurrency(item?.currency ?? defaultCurrency)
     setLink(item?.link ?? '')
-  }, [open, item, defaultScope])
+  }, [open, item, defaultScope, defaultCurrency])
 
   const save = useMutation({
     mutationFn: () => {
@@ -145,9 +151,9 @@ export function WishlistItemFormDialog({ open, onOpenChange, item, defaultScope 
             <div className="space-y-2">
               <Label htmlFor="wl-currency">{t('common:labels.currency')}</Label>
               <Select id="wl-currency" value={currency} onChange={(e) => setCurrency(e.target.value)}>
-                <option value="RON">RON</option>
-                <option value="EUR">EUR</option>
-                <option value="USD">USD</option>
+                {currencies.map((code) => (
+                  <option key={code} value={code}>{code}</option>
+                ))}
               </Select>
             </div>
           </div>

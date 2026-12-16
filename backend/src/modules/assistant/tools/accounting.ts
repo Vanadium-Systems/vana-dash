@@ -1,5 +1,6 @@
 import { z } from 'zod/v4'
 import * as accountingService from '../../accounting/service.js'
+import { getCompany } from '../../../shared/lib/company.js'
 import { autoTool } from './shared.js'
 
 export function buildAccountingTools() {
@@ -57,7 +58,10 @@ export function buildAccountingTools() {
         dueAt: z.string().optional(),
       }),
       description: 'Creează manual o înregistrare contabilă (cheltuială/plată/factură primită). Reversibil.',
-      run: (a) => accountingService.createManualRecord({ direction: 'in', currency: 'RON', reverseChargeType: 'none', ...a, issuedAt: new Date(a.issuedAt), dueAt: a.dueAt ? new Date(a.dueAt) : undefined } as never),
+      run: async (a) => {
+        const currency = a.currency ?? (await getCompany()).currency ?? 'RON'
+        return accountingService.createManualRecord({ direction: 'in', reverseChargeType: 'none', ...a, currency, issuedAt: new Date(a.issuedAt), dueAt: a.dueAt ? new Date(a.dueAt) : undefined } as never)
+      },
     }),
     autoTool({
       name: 'update_payment_status',

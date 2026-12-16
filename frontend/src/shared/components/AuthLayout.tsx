@@ -53,7 +53,7 @@ export function AuthLayout({ title, subline, children }: { title: string; sublin
           <p className="text-2xl font-semibold leading-snug">{title}</p>
           <p className="text-sm text-muted-foreground">{subline}</p>
         </div>
-        <p className="text-xs text-muted-foreground">© 2026 Vanadium Systems SRL</p>
+        <p className="text-xs text-muted-foreground">VanaDash</p>
       </aside>
       <main className="flex min-w-0 flex-col [&>div]:min-h-0 [&>div]:flex-1">
         <div className="flex flex-1 flex-col justify-center px-4 py-10 sm:px-8">

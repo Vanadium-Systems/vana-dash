@@ -15,8 +15,10 @@ import { decryptField, encryptField } from '../../shared/lib/crypto.js'
 import { sendEmail } from '../../shared/lib/email.js'
 import { HttpError, httpError } from '../../shared/lib/http-error.js'
 import { tr } from '../../shared/lib/i18n.js'
+import { INTL_TAG } from '../../shared/lib/locale.js'
 import { htmlToPdf, isPdfAvailable } from '../../shared/lib/pdf.js'
 import { fillSignatureFields, generateSigningCertificate, inspectPdf, isSignedAppend } from '../../shared/lib/pdf-signing.js'
+import { currentLocale } from '../../shared/lib/request-context.js'
 import { runAsTenant, withRlsBypass } from '../../shared/lib/tenancy.js'
 import { readDocument, saveDocument } from '../../shared/lib/storage.js'
 import type { SessionUser } from '../../shared/lib/session.js'
@@ -567,12 +569,14 @@ async function signingCertificatePdf(input: {
   if (!isPdfAvailable()) throw httpError(400, 'PDF_GENERATION_UNAVAILABLE')
   const company = await getCompany()
   const [contract] = await db.select({ title: contracts.title, number: contracts.number, externalNumber: contracts.externalNumber }).from(contracts).where(eq(contracts.id, input.request.contractId))
-  const when = (d: Date) => new Intl.DateTimeFormat('ro-RO', { dateStyle: 'long', timeStyle: 'medium', timeZone: company.timeZone }).format(d)
+  const locale = currentLocale()
+  const intlTag = INTL_TAG[locale] ?? 'ro-RO'
+  const when = (d: Date) => new Intl.DateTimeFormat(intlTag, { dateStyle: 'long', timeStyle: 'medium', timeZone: company.timeZone }).format(d)
   const row = (label: string, value: string) => `<tr><th>${escapeHtml(label)}</th><td>${escapeHtml(value)}</td></tr>`
   const events = input.events
     .map((e) => `<tr><td>${escapeHtml(when(e.at))}</td><td>${escapeHtml(tr(`emails.contractSign.certificate.events.${e.kind}`))}</td><td>${escapeHtml(e.ip ?? '')}</td><td class="ua">${escapeHtml(e.userAgent ?? '')}</td></tr>`)
     .join('')
-  const html = `<!doctype html><html lang="ro"><head><meta charset="utf-8"><style>
+  const html = `<!doctype html><html lang="${locale}"><head><meta charset="utf-8"><style>
     body { font-family: Arial, sans-serif; font-size: 11px; color: #1a1a1a; padding: 6mm; }
     h1 { font-size: 17px; margin: 0 0 4px; } p { margin: 4px 0 10px; }
     table { width: 100%; border-collapse: collapse; margin: 8px 0 14px; } th, td { text-align: left; padding: 4px 6px; border-bottom: 1px solid #ddd; vertical-align: top; }

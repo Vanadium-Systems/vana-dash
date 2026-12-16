@@ -41,6 +41,7 @@
     "mailboxNotYours": "You do not have the mailbox {{address}}, so you cannot give it to someone else",
     "tableCaption": "The team members, with role, status and mailboxes",
     "mailboxesShort": "Mailboxes",
+    "emailDisabledOnRole": "Email off on role",
     "lastActivity": "Last activity",
     "you": "(you)",
     "none": "none",
@@ -105,5 +106,28 @@
     "title": "Delete {{name}}?",
     "invitedBody": "The invitation can no longer be used. The address can be invited again at any time.",
     "disabledBody": "They leave the team and cannot be reactivated. Their messages and folders stay; assign their folders first if colleagues need them. The address can be invited again."
+  },
+  "access": {
+    "title": "What {{name}} can see",
+    "inspectTooltip": "View access",
+    "inspectAction": "View what {{member}} can access",
+    "loadFailed": "Could not load the access summary.",
+    "featuresTitle": "Active features ({{count}})",
+    "noFeatures": "No active features.",
+    "allMailboxesAdmin": "All mailboxes (admin).",
+    "canSend": "Can send",
+    "readOnly": "Read only",
+    "archiveSharesTitle": "Shared Archive folders",
+    "calendarSharesTitle": "Shared calendars",
+    "noShares": "No shares.",
+    "roleKind": {
+      "admin": "Admin",
+      "manager": "Manager",
+      "custom": "Custom"
+    },
+    "shareLevel": {
+      "view": "View",
+      "edit": "Edit"
+    }
   }
 }

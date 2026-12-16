@@ -238,6 +238,9 @@ export const FEATURES: FeatureDef[] = [
       // Marcat citit, arhivat, etichetat, starred — acțiuni de inbox, nu trimitere.
       ...write('/api/email/messages/:id'),
       ...all('/api/email/messages/bulk-update'),
+      // The Sent folder (list, report, export) is linked for anyone who reads email. Without
+      // email.bulk the service narrows it to the person's own sends.
+      ...read('/api/email/sends'),
     ],
   },
   {
@@ -256,9 +259,6 @@ export const FEATURES: FeatureDef[] = [
         '/api/email/sends/:id/status',
         '/api/email/recipients',
       ),
-      // The Sent folder (list, report, export) is linked for anyone who reads email. Without
-      // email.bulk the service narrows it to the person's own sends.
-      ...read('/api/email/sends'),
     ],
   },
   {
@@ -522,6 +522,7 @@ export const FEATURES: FeatureDef[] = [
       ...write('/api/team/members'),
       ...all('/api/team/members/:id/reset-password'),
       ...all('/api/team/members/:id/resend-invite'),
+      ...read('/api/team/members/:id/access'),
       ...all('/api/admin/api-tokens'),
       ...write('/api/dashboard/layout/company'),
     ],
@@ -710,7 +711,7 @@ const KNOWN_PREFIXES: Array<{
   // Personal home layout; the company-wide one (`/company`) is gated by `echipa.administrare`.
   { prefix: '/api/dashboard/layout', kind: 'self', except: '/api/dashboard/layout/company' },
   { prefix: '/api/analytics/client-config', kind: 'self', methods: 'read' },
-  { prefix: '/api/team/members', kind: 'self', methods: 'read' },
+  { prefix: '/api/team/members', kind: 'self', methods: 'read', except: '/api/team/members/:id/access' },
   // Suportul e al oricărui om activ. `/api/platform/*` cere contul de platformă în rută
   // (`platformOnly`), nu o funcționalitate de rol.
   { prefix: '/api/support', kind: 'self' },

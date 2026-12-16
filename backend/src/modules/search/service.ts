@@ -9,6 +9,8 @@ import { searchOwnNotes } from '../notes/service.js'
 import { searchEvents } from '../calendar/service.js'
 import { mailboxAddresses, threadVisibleTo } from '../email/mailboxes.js'
 import { tr } from '../../shared/lib/i18n.js'
+import { INTL_TAG } from '../../shared/lib/locale.js'
+import { currentLocale } from '../../shared/lib/request-context.js'
 
 // Căutarea din Ctrl K (PLAN.md C2, BE-9). Fiecare grupă de rezultate poartă funcționalitatea
 // care o deschide: grupa fără funcționalitate nu e interogată deloc (nici goală nu apare), iar
@@ -138,13 +140,14 @@ async function searchThreads(me: SessionUser, term: string, limit: number): Prom
     .orderBy(desc(emailThreads.lastMessageAt))
     .limit(limit)
   if (rows.length === 0) return null
+  const intlTag = INTL_TAG[currentLocale()] ?? 'ro-RO'
   return {
     group: tr('search.groups.email'),
     feature: 'email.view',
     items: rows.map((r) => ({
       id: r.id,
       label: r.subject,
-      sublabel: r.lastMessageAt.toLocaleString('ro-RO', { timeZone, dateStyle: 'short', timeStyle: 'short' }),
+      sublabel: r.lastMessageAt.toLocaleString(intlTag, { timeZone, dateStyle: 'short', timeStyle: 'short' }),
       to: `/email?thread=${r.id}`,
     })),
   }
@@ -187,13 +190,14 @@ async function searchCalendar(me: SessionUser, term: string, limit: number): Pro
   const rows = await searchEvents(me, term, limit)
   if (rows.length === 0) return null
   const timeZone = await companyZone(me)
+  const intlTag = INTL_TAG[currentLocale()] ?? 'ro-RO'
   return {
     group: tr('search.groups.calendar'),
     feature: 'calendar.view',
     items: rows.map((r) => {
       const start = new Date(r.startAt)
       const when = start.toLocaleString(
-        'ro-RO',
+        intlTag,
         r.allDay
           ? { timeZone, dateStyle: 'medium' }
           : { timeZone, dateStyle: 'medium', timeStyle: 'short' },
