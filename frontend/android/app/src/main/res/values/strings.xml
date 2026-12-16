@@ -6,6 +6,7 @@
     <string name="custom_url_scheme" translatable="false">systems.vanadium.dash</string>
     <string name="channel_calls">Incoming calls</string>
     <string name="channel_call_ongoing">Call in progress</string>
+    <string name="channel_messages">Messages</string>
     <string name="call_audio">VanaDash audio call</string>
     <string name="call_video">VanaDash video call</string>
     <string name="call_answer">Answer</string>
