@@ -15,7 +15,7 @@ export const API_TOKEN_LAST_USED_INTERVAL_MS = 60_000
  * creating or revoking tokens, changing people or roles, and the platform admin's routes. A leaked token must not be able to mint another
  * one or lock its owner out. `GET /api/auth/me` stays open so a client can see its effective rights.
  */
-const TOKEN_DENIED_PREFIXES = ['/api/auth', '/api/me/api-tokens', '/api/me/sessions', '/api/admin/api-tokens', '/api/team', '/api/access', '/api/platform']
+const TOKEN_DENIED_PREFIXES = ['/api/auth', '/api/me/api-tokens', '/api/me/sessions', '/api/admin/api-tokens', '/api/team', '/api/access', '/api/platform', '/api/assistant/actions']
 
 export function isPathDeniedToTokens(method: string, routeUrl: string): boolean {
   if (routeUrl === '/api/auth/me' && method === 'GET') return false

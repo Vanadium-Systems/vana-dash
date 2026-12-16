@@ -806,6 +806,13 @@
       "when": 1795630392871,
       "tag": "0114_call_stats",
       "breakpoints": true
+    },
+    {
+      "idx": 115,
+      "version": "7",
+      "when": 1797456703332,
+      "tag": "0115_mcp_action_proposals",
+      "breakpoints": true
     }
   ]
 }

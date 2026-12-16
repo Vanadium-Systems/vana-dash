@@ -1,3 +1,6 @@
+import { z } from 'zod'
+import { MoveEmailProposalSchema } from '../../shared/lib/mcp-proposal-input.js'
+import { createMcpProposal, getMcpProposalStatus } from '../../shared/lib/mcp-proposal-storage.js'
 import type { FastifyInstance } from 'fastify'
 import { createMcpHandler, McpServer } from '@modelcontextprotocol/server'
 import { routeKey } from '../../shared/middleware/feature-guard.js'
@@ -15,6 +18,7 @@ const MCP_MESSAGES_PER_MIN = 300
 
 interface CallerInfo {
   authorization: string
+  tokenId: string
   ip: string
   features: Set<string>
 }
@@ -83,6 +87,23 @@ function serverForCaller(app: FastifyInstance, caller: CallerInfo): McpServer {
       return { content: [{ type: 'text' as const, text }] }
     })
   }
+  const moveRoute = routeKey('PATCH', '/api/email/messages/:id')
+  const moveFeature = app.featureGuard.routes.get(moveRoute)
+  if (app.featureGuard.routes.has(moveRoute) && (!moveFeature || caller.features.has(moveFeature))) {
+    server.registerTool('move_email', { description: 'Propose moving an email for human approval.', inputSchema: MoveEmailProposalSchema }, async (input) => {
+      try {
+        const proposal = await createMcpProposal(caller.tokenId, 'move_email', input)
+        return { content: [{ type: 'text' as const, text: JSON.stringify({ status: 'pending_approval', id: proposal.id, expiresAt: proposal.expiresAt, approvalUrl: '/assistant?proposals=1' }) }] }
+      } catch {
+        return { isError: true, content: [{ type: 'text' as const, text: 'Could not create proposal.' }] }
+      }
+    })
+    server.registerTool('proposal_status', { description: 'Check the status of your proposal.', inputSchema: z.object({ id: z.string().uuid() }) }, async ({ id }) => {
+      const proposal = await getMcpProposalStatus(caller.tokenId, id)
+      if (!proposal) return { isError: true, content: [{ type: 'text' as const, text: 'Proposal not found.' }] }
+      return { content: [{ type: 'text' as const, text: JSON.stringify({ status: proposal.status }) }] }
+    })
+  }
   return server
 }
 
@@ -91,7 +112,7 @@ export async function mcpRoutes(app: FastifyInstance) {
     ({ authInfo }) => {
       const caller = authInfo?.extra as CallerInfo | undefined
       // The route below always passes the caller; without it the server has no tools.
-      return serverForCaller(app, caller ?? { authorization: '', ip: '', features: new Set() })
+      return serverForCaller(app, caller ?? { authorization: '', tokenId: '', ip: '', features: new Set() })
     },
     { responseMode: 'json' },
   )
@@ -134,7 +155,7 @@ export async function mcpRoutes(app: FastifyInstance) {
           token: req.apiToken.id,
           clientId: req.apiToken.id,
           scopes: req.me.features,
-          extra: { authorization: req.headers.authorization ?? '', ip: req.ip, features: new Set(req.me.features) },
+          extra: { authorization: req.headers.authorization ?? '', tokenId: req.apiToken.id, ip: req.ip, features: new Set(req.me.features) },
         },
       })
       return reply.send(response)

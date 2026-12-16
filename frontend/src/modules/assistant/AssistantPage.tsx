@@ -14,6 +14,9 @@ import { ChatBubble, ToolLine, type BubbleMessage } from './ChatBubble'
 import { companyTimeZone, intlTag } from '@/shared/lib/format'
 import { t } from '@/shared/lib/i18n'
 import { toastError } from '@/shared/lib/errors'
+import { useMe } from '@/shared/hooks/use-me'
+import { useUrlState } from '@/shared/hooks/use-url-state'
+import { McpProposals } from './McpProposals'
 
 const CONVERSATION_STORAGE_KEY = 'assistant-conversation-id'
 const INPUT_MAX_CHARS = 32_000
@@ -127,6 +130,8 @@ function relativeTime(iso: string): string {
 
 export function AssistantPage() {
   const queryClient = useQueryClient()
+  const { session } = useMe()
+  const [proposals, setProposals] = useUrlState('proposals')
   const [conversationId, setConversationId] = useState<string | null>(null)
   const [currentModel, setCurrentModel] = useState<string | null>(null)
   const [messages, setMessages] = useState<BubbleMessage[]>([])
@@ -347,6 +352,9 @@ export function AssistantPage() {
         title={t('common:nav.assistant')}
         actions={
           <>
+            {session?.isPlatformAdmin ? <Button variant="outline" size="sm" aria-expanded={proposals === '1'} onClick={() => setProposals(proposals === '1' ? '' : '1')}>
+              {t('assistant:proposals.title')}
+            </Button> : null}
             <DropdownMenu>
               <DropdownMenuTrigger className="inline-flex h-9 items-center gap-1.5 rounded-md border border-input px-3 text-sm hover:bg-accent">
                 <Bot className="h-4 w-4" /> {currentModelLabel}
@@ -400,6 +408,8 @@ export function AssistantPage() {
           </>
         }
       />
+
+      {session?.isPlatformAdmin && proposals === '1' ? <McpProposals /> : null}
 
       <div ref={scrollRef} className="flex flex-1 flex-col gap-3 overflow-y-auto rounded-lg border bg-card p-4">
         {messages.length === 0 && !liveText && !isStreaming ? (
