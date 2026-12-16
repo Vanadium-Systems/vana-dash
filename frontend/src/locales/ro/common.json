@@ -203,7 +203,12 @@
   "shortcuts": {
     "title": "Scurtături de tastatură",
     "help": "Arată scurtăturile",
-    "search": "Caută în aplicație"
+    "search": "Caută în aplicație",
+    "goHome": "Mergi la Acasă",
+    "goEmail": "Mergi la Email",
+    "goMessages": "Mergi la Mesaje",
+    "goClients": "Mergi la Clienți",
+    "goAlerts": "Mergi la Alerte"
   },
   "viewer": {
     "previous": "Fișierul anterior",

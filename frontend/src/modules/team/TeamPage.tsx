@@ -21,6 +21,7 @@ import { ApiTokensAdminSection } from './ApiTokensAdminSection'
 import { MemberAccessDialog } from './MemberAccessDialog'
 import { useDebounced } from '@/shared/hooks/use-debounced'
 import { useMe } from '@/shared/hooks/use-me'
+import { usePageRefresh } from '@/shared/hooks/use-pull-to-refresh'
 import { inviteExpired, memberName, TEAM_QUERY_KEY, useTeamMembers, type TeamMember } from '@/shared/hooks/use-team'
 import { api, ApiError } from '@/shared/lib/api'
 import type { EmailIdentity, EmailSettings } from '@/shared/lib/types'
@@ -143,6 +144,7 @@ export function TeamPage() {
   const debouncedSearch = useDebounced(search, 200)
 
   const members = useTeamMembers()
+  usePageRefresh(() => members.refetch())
   const roles = useQuery({
     queryKey: ['access', 'matrix'],
     queryFn: () => api.get<{ roles: { id: string; name: string; kind: string; features: string[] }[] }>('/api/access/matrix'),

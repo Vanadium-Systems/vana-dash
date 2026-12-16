@@ -1,7 +1,11 @@
 import { useEffect, useRef, useSyncExternalStore } from 'react'
 
+export const SEQUENCE_TIMEOUT_MS = 800
+
+const MODIFIER_KEYS = new Set(['Shift', 'Control', 'Alt', 'Meta'])
+
 export interface Hotkey {
-  /** `e`, `shift+?`, `mod+k`, `escape`, `space`. `mod` is Ctrl or Meta. */
+  /** `e`, `shift+?`, `mod+k`, `escape`, `space`, or two-key sequence `g e`. `mod` is Ctrl or Meta. */
   keys: string
   label: string
   onKey: (e: KeyboardEvent) => void
@@ -54,13 +58,46 @@ export function useHotkeys(bindings: Hotkey[], options?: { enabled?: boolean }) 
     const current = entry.current
     registered.add(current)
     publish()
+    let pending: { key: string; timer: ReturnType<typeof setTimeout> } | null = null
+    const clearPending = () => {
+      if (!pending) return
+      clearTimeout(pending.timer)
+      pending = null
+    }
+
     const onKeyDown = (e: KeyboardEvent) => {
       const typing = isTyping(e.target)
-      const hit = current.bindings.find((binding) => (binding.allowInInputs || !typing) && matchesHotkey(e, binding.keys))
+      const active = current.bindings.filter((binding) => binding.allowInInputs || !typing)
+
+      if (pending) {
+        const chordHit = active.find((binding) => {
+          const steps = binding.keys.trim().split(/\s+/)
+          return steps.length === 2 && steps[0] === pending!.key && matchesHotkey(e, steps[1]!)
+        })
+        if (chordHit) {
+          clearPending()
+          chordHit.onKey(e)
+          return
+        }
+        if (!MODIFIER_KEYS.has(e.key)) clearPending()
+      }
+
+      const sequenceStart = active.find((binding) => {
+        const steps = binding.keys.trim().split(/\s+/)
+        return steps.length === 2 && matchesHotkey(e, steps[0]!)
+      })
+      if (sequenceStart) {
+        const firstStep = sequenceStart.keys.trim().split(/\s+/)[0]!
+        pending = { key: firstStep, timer: setTimeout(() => { pending = null }, SEQUENCE_TIMEOUT_MS) }
+        return
+      }
+
+      const hit = active.find((binding) => !binding.keys.includes(' ') && matchesHotkey(e, binding.keys))
       hit?.onKey(e)
     }
     window.addEventListener('keydown', onKeyDown)
     return () => {
+      clearPending()
       window.removeEventListener('keydown', onKeyDown)
       registered.delete(current)
       publish()

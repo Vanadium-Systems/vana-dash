@@ -13,6 +13,7 @@ import { StatePill, type StateTone } from '@/shared/components/ui/state-pill'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/shared/components/ui/table'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/components/ui/tabs'
 import { useMe } from '@/shared/hooks/use-me'
+import { usePageRefresh } from '@/shared/hooks/use-pull-to-refresh'
 import { api } from '@/shared/lib/api'
 import type { FeatureKey } from '@/shared/lib/types'
 import type { AlertInstance, AlertRule, AlertSeverity } from '@/shared/lib/types'
@@ -397,6 +398,8 @@ function RulesSection() {
 }
 
 export function AlertsPage() {
+  const queryClient = useQueryClient()
+  usePageRefresh(() => queryClient.invalidateQueries({ queryKey: ['alerts'] }))
   const [searchParams, setSearchParams] = useSearchParams()
   // Deep-link din chat: [[alert:<id>]] → /alerts?rule=<id> deschide istoricul filtrat (Contract F)
   const { can } = useMe()
