@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
+import { useMe } from '@/shared/hooks/use-me'
 import { api } from '@/shared/lib/api'
 
 interface SparklinePoint {
@@ -9,11 +10,16 @@ interface SparklinePoint {
 /** Sparkline-ul seriei metricii regulii (Contract F) — SVG pur, fără Recharts per rând:
  *  un card de alertă are nevoie de o formă, nu de axe/tooltip. */
 export function RuleSparkline({ ruleId }: { ruleId: string }) {
+  const { can } = useMe()
+  const canReadRules = can('alerte.reguli')
   const series = useQuery({
     queryKey: ['alert-rule-sparkline', ruleId],
     queryFn: () => api.get<{ points: SparklinePoint[] }>(`/api/alert-rules/${ruleId}/sparkline`),
+    enabled: canReadRules,
     staleTime: 60_000,
   })
+
+  if (!canReadRules) return null
 
   const points = series.data?.points ?? []
   if (!series.isPending && points.length < 2) return null

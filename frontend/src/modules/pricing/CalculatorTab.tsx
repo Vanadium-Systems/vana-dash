@@ -8,6 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/shared/components/ui
 import { Input } from '@/shared/components/ui/input'
 import { Label } from '@/shared/components/ui/label'
 import { Skeleton } from '@/shared/components/ui/skeleton'
+import { useMe } from '@/shared/hooks/use-me'
 import { api } from '@/shared/lib/api'
 import { downloadCsv } from '@/shared/lib/csv'
 import type { BillingClient, Platform, PricingCalculateInput, PricingConfigRow, PricingResult, Prospect } from '@/shared/lib/types'
@@ -59,6 +60,7 @@ interface CalculatorTabProps {
 
 export function CalculatorTab({ platformId, setPlatformId, platforms }: CalculatorTabProps) {
   const queryClient = useQueryClient()
+  const { can } = useMe()
   const [searchParams, setSearchParams] = useSearchParams()
   const [input, setInput] = useState(CALC_DEFAULTS)
   const [billingClientId, setBillingClientId] = useState('')
@@ -81,7 +83,11 @@ export function CalculatorTab({ platformId, setPlatformId, platforms }: Calculat
     enabled: Boolean(platformId),
   })
 
-  const clients = useQuery({ queryKey: ['billing-clients'], queryFn: () => api.get<BillingClient[]>('/api/invoicing/clients') })
+  const clients = useQuery({
+    queryKey: ['billing-clients'],
+    queryFn: () => api.get<BillingClient[]>('/api/invoicing/clients'),
+    enabled: can('facturi.clienti'),
+  })
 
   // Vine din tab-ul Prospectare ("Calculează preț") — prefill opDesktop dintr-o aproximare a
   // numărului de angajați (Stefan ajustează manual, e doar punct de plecare, nu o conversie

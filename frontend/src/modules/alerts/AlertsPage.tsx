@@ -213,9 +213,11 @@ function ActiveAlertsSection() {
  *  deep-link din chips-urile asistentului ([[alert:<id>]] → /alerts?rule=<id>). */
 function HistorySection({ ruleFilter, onClearRule }: { ruleFilter: string | null; onClearRule: () => void }) {
   const queryClient = useQueryClient()
+  const { can } = useMe()
   const rules = useQuery({
     queryKey: ['alert-rules'],
     queryFn: () => api.get<AlertRule[]>('/api/alert-rules'),
+    enabled: can('alerte.reguli'),
   })
 
   const history = useQuery({

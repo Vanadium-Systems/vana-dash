@@ -163,6 +163,7 @@ export function AssetsPage() {
   const settings = useQuery({
     queryKey: ['assets', 'settings'],
     queryFn: () => api.get<{ tradingEnabled: boolean }>('/api/assets/settings'),
+    enabled: can('investitii.setari'),
   })
 
   const brokers = useQuery({
