@@ -2,7 +2,7 @@
 import { act, createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { describe, expect, it, vi } from 'vitest'
-import { matchesHotkey, useActiveHotkeys, useHotkeys, type Hotkey } from './use-hotkeys'
+import { matchesHotkey, SEQUENCE_TIMEOUT_MS, useActiveHotkeys, useHotkeys, type Hotkey } from './use-hotkeys'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -58,5 +58,35 @@ describe('useHotkeys', () => {
     act(() => root.unmount())
     act(() => { press({ key: 'e' }) })
     expect(plain).toHaveBeenCalledTimes(1)
+  })
+
+  it('matches two-key sequences within timeout and ignores inputs', () => {
+    vi.useFakeTimers()
+    const goEmail = vi.fn()
+    function Probe() {
+      useHotkeys([{ keys: 'g e', label: 'Go to Email', onKey: goEmail }])
+      return null
+    }
+    const root = createRoot(document.createElement('div'))
+    act(() => root.render(createElement(Probe)))
+
+    act(() => { press({ key: 'g' }) })
+    act(() => { press({ key: 'e' }) })
+    expect(goEmail).toHaveBeenCalledTimes(1)
+
+    // Sequence expires after SEQUENCE_TIMEOUT_MS.
+    act(() => { press({ key: 'g' }) })
+    act(() => { vi.advanceTimersByTime(SEQUENCE_TIMEOUT_MS + 50) })
+    act(() => { press({ key: 'e' }) })
+    expect(goEmail).toHaveBeenCalledTimes(1)
+
+    // Ignored when typing in an input.
+    const input = document.body.appendChild(document.createElement('input'))
+    act(() => { press({ key: 'g' }, input) })
+    act(() => { press({ key: 'e' }, input) })
+    expect(goEmail).toHaveBeenCalledTimes(1)
+
+    act(() => root.unmount())
+    vi.useRealTimers()
   })
 })

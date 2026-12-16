@@ -202,7 +202,12 @@
   "shortcuts": {
     "title": "Keyboard shortcuts",
     "help": "Show shortcuts",
-    "search": "Search the app"
+    "search": "Search the app",
+    "goHome": "Go to Home",
+    "goEmail": "Go to Email",
+    "goMessages": "Go to Messages",
+    "goClients": "Go to Clients",
+    "goAlerts": "Go to Alerts"
   },
   "viewer": {
     "previous": "Previous file",
