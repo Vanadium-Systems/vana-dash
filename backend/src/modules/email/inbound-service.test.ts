@@ -8,6 +8,7 @@ import {
   emailSequences,
   emailThreads,
   emailTemplates,
+  roles,
   syncLog,
   userMailboxes,
   users,
@@ -609,12 +610,22 @@ describe('ingestCloudflareInboundEmail — oprire secvențe la răspuns', () => 
 describe('ingestCloudflareInboundEmail — push către oamenii cutiei', () => {
   const threadIds: string[] = []
   const colleagueIds: string[] = []
+  let colleagueRoleId: string | undefined
 
   async function cleanupByThreadSubject(subject: string) {
     const [thread] = await db.select().from(emailThreads).where(eq(emailThreads.subject, subject))
     if (!thread) return
     await db.delete(emailMessages).where(eq(emailMessages.threadId, thread.id))
     await db.delete(emailThreads).where(eq(emailThreads.id, thread.id))
+  }
+
+  // New-email pushes go only to people whose role has email.view.
+  async function colleagueRole() {
+    if (!colleagueRoleId) {
+      const [role] = await db.insert(roles).values({ name: `QA inbox ${Math.random().toString(36).slice(2)}`, kind: 'custom', features: ['email.view'] }).returning()
+      colleagueRoleId = role!.id
+    }
+    return colleagueRoleId
   }
 
   async function makeColleague(email: string, identityKey: string | null, emailNew: boolean) {
@@ -624,6 +635,7 @@ describe('ingestCloudflareInboundEmail — push către oamenii cutiei', () => {
         email,
         passwordHash: 'x',
         displayName: email,
+        roleId: await colleagueRole(),
         notificationPrefs: { chat: 'all', emailNew, alerts: true },
       })
       .returning()
@@ -662,6 +674,9 @@ describe('ingestCloudflareInboundEmail — push către oamenii cutiei', () => {
     if (colleagueIds.length) {
       await db.delete(userMailboxes).where(inArray(userMailboxes.userId, colleagueIds))
       await db.delete(users).where(inArray(users.id, colleagueIds))
+    }
+    if (colleagueRoleId) {
+      await db.delete(roles).where(eq(roles.id, colleagueRoleId))
     }
   })
 
