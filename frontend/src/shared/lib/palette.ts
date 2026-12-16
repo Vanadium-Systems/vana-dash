@@ -11,7 +11,7 @@ export interface PaletteSwatches {
 export const PALETTE_SWATCHES: Record<ThemePalette, PaletteSwatches> = {
   vanadium: {
     light: { bg: '#f2efe9', primary: '#0a5fd8', glow: '#088c95' },
-    dark: { bg: '#070d1c', primary: '#4f95ff', glow: '#46e0de' },
+    dark: { bg: '#09090b', primary: '#4f95ff', glow: '#46e0de' },
   },
   grafit: {
     light: { bg: '#f4f5f7', primary: '#3a5f8f', glow: '#b7791f' },
