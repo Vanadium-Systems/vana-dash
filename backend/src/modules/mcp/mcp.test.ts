@@ -36,7 +36,7 @@ async function createPerson(label: string, features: string[]) {
   return { person: person!, cookie: await sessionToken(app, person!.id, person!.sessionVersion) }
 }
 
-const owner = await createPerson('owner', ['clienti.view', 'clienti.prospectare', 'echipa.tokenuri'])
+const owner = await createPerson('owner', ['clienti.view', 'clienti.prospectare', 'alerte.view', 'echipa.tokenuri'])
 
 async function mint(name: string, features?: string[]) {
   const res = await app.inject({
@@ -50,6 +50,7 @@ async function mint(name: string, features?: string[]) {
 }
 
 const viewToken = await mint('mcp-view', ['clienti.view'])
+const alertsToken = await mint('mcp-alerts', ['alerte.view'])
 const writeToken = await mint('mcp-write', ['clienti.view', 'clienti.prospectare'])
 
 afterAll(async () => {
@@ -103,6 +104,17 @@ describe('mcp endpoint', () => {
     const names = await toolNames(viewToken)
     expect(names).toEqual(expect.arrayContaining(['list_prospects', 'get_prospect', 'api_routes']))
     for (const hidden of ['add_prospect', 'add_prospect_note', 'list_notes']) expect(names).not.toContain(hidden)
+  })
+
+  it('lists alerts only for a token with alert access', async () => {
+    expect(await toolNames(alertsToken)).toContain('list_alerts')
+    expect(await toolNames(viewToken)).not.toContain('list_alerts')
+    const allowed = await rpc('tools/call', { name: 'list_alerts', arguments: { query: { status: 'active' } } }, withToken(alertsToken))
+    expect(allowed.statusCode).toBe(200)
+    expect(allowed.json().result.isError).toBeFalsy()
+    expect(Array.isArray(JSON.parse(allowed.json().result.content[0].text))).toBe(true)
+    const denied = await rpc('tools/call', { name: 'list_alerts', arguments: {} }, withToken(viewToken))
+    expect(denied.json().error ?? denied.json().result?.isError).toBeTruthy()
   })
 
   it('no tool reaches the paths refused to tokens', async () => {

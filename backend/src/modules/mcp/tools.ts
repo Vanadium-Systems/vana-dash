@@ -30,6 +30,13 @@ export const TOOLS: ToolDef[] = [
     input: z.object({ q: z.string().min(2) }),
   },
   {
+    name: 'list_alerts',
+    description: 'List alerts, optionally filtered by status.',
+    method: 'GET',
+    route: '/api/alerts',
+    input: z.object({ query: z.object({ status: z.enum(['active', 'acknowledged', 'all']).optional() }).optional() }),
+  },
+  {
     name: 'list_prospects',
     description: 'List prospects. Optional query filters as accepted by GET /api/prospects (see api_routes).',
     method: 'GET',
