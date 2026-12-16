@@ -185,13 +185,10 @@ function VideoElement({
   publication,
   mirror,
   contain,
-  local,
 }: {
   publication: TrackPublication | undefined
   mirror?: boolean
   contain?: boolean
-  /** Only your own picture is muted: a remote one plays whatever sound it carries. */
-  local?: boolean
 }) {
   const ref = useRef<HTMLVideoElement>(null)
   const track = publication?.track
@@ -211,7 +208,9 @@ function VideoElement({
       ref={ref}
       autoPlay
       playsInline
-      muted={local}
+      // Muted on purpose: sound plays through the separate <audio> element, and an unmuted
+      // <video> is not allowed to autoplay in the WebView (the big Play icon).
+      muted
       className={cn(
         'h-full w-full',
         contain ? 'object-contain' : 'object-cover',
@@ -303,7 +302,6 @@ function ParticipantTile({
           publication={tile.videoPublication}
           mirror={tile.isLocal && !tile.isScreenShare}
           contain={tile.isScreenShare}
-          local={tile.isLocal}
         />
       ) : (
         <div className="flex flex-col items-center gap-2 p-4">
