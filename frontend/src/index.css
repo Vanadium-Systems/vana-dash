@@ -523,6 +523,36 @@
     body:has(input:focus, textarea:focus, [contenteditable='true']:focus) .mobile-bottom-nav {
       display: none;
     }
+    /* The space the bar took goes away in the same breath, or <main> jumps by 4rem. */
+    body:has(input:focus, textarea:focus, [contenteditable='true']:focus) .main-pad-bottom {
+      padding-bottom: env(safe-area-inset-bottom, 0px);
+    }
+  }
+
+  /* <main> leaves room for the fixed bottom bar (h-16 + safe area); desktop has no bar. */
+  .main-pad-bottom {
+    padding-bottom: calc(4rem + env(safe-area-inset-bottom, 0px));
+  }
+  @media (min-width: 768px) {
+    .main-pad-bottom {
+      padding-bottom: 0;
+    }
+  }
+
+  /* Press feedback (A5): no 300ms tap delay, no grey flash, a small dip while the finger is down.
+     .press on a container reaches its links and buttons; Button carries it itself. */
+  .press,
+  .press :is(a, button) {
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .press :is(a, button),
+  button.press {
+    transition: transform var(--duration-fast, 150ms) ease-out;
+  }
+  [data-motion='full'] .press :is(a, button):active,
+  [data-motion='full'] button.press:active {
+    transform: scale(0.98);
   }
 
   /* RichTextEditor (2026-08-11, @tiptap/extension-placeholder) — textul de placeholder nu se

@@ -3,7 +3,7 @@ import { BookOpen, Building2, Download, Ellipsis, Inbox, LifeBuoy, LogOut, Megap
 import { guideRouteOf } from '@/modules/help/guide-route'
 import { useSupportUnread } from '@/modules/support/support-api'
 import { Suspense, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
-import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { NavLink, Outlet, useLocation, useNavigate, useNavigationType } from 'react-router-dom'
 import { CommandPalette, PALETTE_SHORTCUT } from '@/shared/components/CommandPalette'
 import { OfflineBanner } from '@/shared/components/OfflineBanner'
 import { ShortcutsHelp } from '@/shared/components/ShortcutsHelp'
@@ -27,6 +27,7 @@ import { useTaskBadge } from '@/shared/hooks/use-task-badge'
 import { useNavLayout } from '@/shared/hooks/use-nav-layout'
 import { useOfflinePrefetch } from '@/shared/hooks/use-offline-prefetch'
 import { useOnline } from '@/shared/hooks/use-online'
+import { haptic } from '@/shared/lib/haptics'
 import { isNative } from '@/shared/lib/native'
 import { onNativeCallAnswer } from '@/shared/lib/native-call'
 import { clearReadEmailNotifications, onNativeNotificationTap, registerNativeDeviceToken } from '@/shared/lib/native-push'
@@ -158,6 +159,11 @@ function useNavLinkProps() {
   }
 }
 
+// A light tick on the bottom bar, only in the APK (the web build never vibrates on a nav tap).
+const tapHaptic = () => {
+  if (isNative) void haptic('tap')
+}
+
 // Narrower than this, the sidebar shows icons only (T6): a 768-1023px screen keeps its width for content.
 const wideQuery = window.matchMedia?.('(min-width: 1024px)')
 const COLLAPSED_KEY = 'vana-dash-sidebar-collapsed'
@@ -197,6 +203,7 @@ export function AppLayout() {
   const logout = useLogout()
   useAnalytics(session)
   const location = useLocation()
+  const navigationType = useNavigationType()
   const navigate = useNavigate()
   const [drawerOpen, setDrawerOpen] = useState(false)
   const sidebar = useSidebarCompact()
@@ -253,11 +260,19 @@ export function AppLayout() {
   // la fiecare revenire online.
   useOfflinePrefetch(online)
 
-  // <main> stays mounted across routes, so without this a new page keeps the old scroll position.
-  // scrollTop instead of scrollTo(): the same in every WebView, and jsdom (tests) has it too.
+  // <main> stays mounted across routes (it is the scroller, not window), so without this a new page
+  // keeps the old scroll position. Back/forward (POP) restores the position saved for that history
+  // entry; anything else starts at the top. scrollTop instead of scrollTo(): the same in every
+  // WebView, and jsdom (tests) has it too.
+  // shortcut: restores once on mount, so a list that fills in later (not cached) can come out shorter; fix when it shows.
+  const lastPath = useRef(location.pathname)
   useEffect(() => {
-    if (mainRef.current) mainRef.current.scrollTop = 0
-  }, [location.pathname])
+    const el = mainRef.current
+    if (!el) return
+    if (navigationType === 'POP') el.scrollTop = Number(sessionStorage.getItem(`scroll:${location.key}`)) || 0
+    else if (lastPath.current !== location.pathname) el.scrollTop = 0
+    lastPath.current = location.pathname
+  }, [location.key, location.pathname, navigationType])
 
   useLayoutEffect(() => markRouteCommitted(), [location.pathname])
 
@@ -435,7 +450,7 @@ export function AppLayout() {
       {/* "Mai mult" rises from the bottom bar, within reach of the thumb, and closes with a swipe
           down, a tap outside or Back (MA3, D43). */}
       <BottomSheet open={drawerOpen} onClose={() => setDrawerOpen(false)} title={t('common:actions.more')}>
-        <div className="flex flex-col md:hidden">{renderSidebarContent(() => setDrawerOpen(false))}</div>
+        <div className="press flex flex-col md:hidden">{renderSidebarContent(() => setDrawerOpen(false))}</div>
       </BottomSheet>
 
       {isNative ? (
@@ -449,7 +464,11 @@ export function AppLayout() {
             {t('common:demo.banner')}
           </div>
         ) : null}
-        <main ref={mainRef} className="safe-top flex-1 overflow-auto pb-[calc(4rem+env(safe-area-inset-bottom,0px))] md:pb-0">
+        <main
+          ref={mainRef}
+          onScroll={(e) => sessionStorage.setItem(`scroll:${location.key}`, String(e.currentTarget.scrollTop))}
+          className="safe-top main-pad-bottom flex-1 overflow-auto"
+        >
           {!online ? (
             <div className="px-4 pt-4 md:px-6 md:pt-6">
               <OfflineBanner visible={!online} />
@@ -475,7 +494,7 @@ export function AppLayout() {
             Ascuns când se tastează (QoL Asistent, 2026-08-26): regula CSS body:has(:focus) din index.css. */}
         <nav
           className={cn(
-            'safe-bottom mobile-bottom-nav fixed inset-x-0 bottom-0 z-40 grid-cols-5 border-t bg-card md:hidden',
+            'safe-bottom mobile-bottom-nav press fixed inset-x-0 bottom-0 z-40 grid-cols-5 border-t bg-card md:hidden',
             inConversation ? 'hidden' : 'grid',
           )}
         >
@@ -491,6 +510,7 @@ export function AppLayout() {
                 to={to}
                 end={to === '/'}
                 {...navLink(to)}
+                onPointerDown={tapHaptic}
                 className={({ isActive }) =>
                   cn('relative flex h-16 w-full flex-col items-center justify-center text-xs', isActive ? 'text-foreground' : 'text-muted-foreground')
                 }
@@ -525,6 +545,7 @@ export function AppLayout() {
           <button
             type="button"
             className="flex h-16 w-full flex-col items-center justify-center gap-1 text-xs text-muted-foreground"
+            onPointerDown={tapHaptic}
             onClick={() => setDrawerOpen((open) => !open)}
           >
             <span className="relative">

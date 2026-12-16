@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Button } from '@/shared/components/ui/button'
 import { api } from '@/shared/lib/api'
 import { formatDateTime } from '@/shared/lib/format'
-import { t } from '@/shared/lib/i18n'
+import { t, type TKey } from '@/shared/lib/i18n'
 
 type Folder = 'inbox' | 'spam' | 'archive' | 'trash'
 interface Proposal {
@@ -36,7 +36,7 @@ export function McpProposals() {
       {proposals.data?.map((proposal) => <div key={proposal.id} className="space-y-2 border-t pt-3 text-sm">
         <p className="font-medium">{t('assistant:proposals.moveEmail')}</p>
         {proposal.target ? <p className="break-words">{proposal.target.subject} · {proposal.target.fromAddress}</p> : null}
-        {proposal.target ? <p>{t('assistant:proposals.currentFolder')}: {t(`email:folders.${proposal.target.folder}`, { defaultValue: proposal.target.folder })}</p> : null}
+        {proposal.target ? <p>{t('assistant:proposals.currentFolder')}: {t(`email:folders.${proposal.target.folder}` as TKey, { defaultValue: proposal.target.folder })}</p> : null}
         <p className="break-all text-muted-foreground">{t('assistant:proposals.messageId')}: {proposal.payload.message_id}</p>
         <p>{t('assistant:proposals.destination')}: {t(`email:folders.${proposal.payload.folder}`)}</p>
         <p className="text-muted-foreground">{t('assistant:proposals.expires')}: {formatDateTime(proposal.expiresAt)}</p>

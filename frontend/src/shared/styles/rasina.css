@@ -38,6 +38,12 @@
 @media (prefers-reduced-motion: reduce) {
   .rz::before { animation: none !important; }
 }
+/* An infinite blurred animation repaints every frame: off on a touch screen and inside the page
+   scroller (<main>), where it fights the scroll. Sidebar and popups on a desktop keep it. */
+@media (pointer: coarse) {
+  .rz::before { animation: none !important; }
+}
+main .rz::before { animation: none !important; }
 
 /* 1 · Nor + dâră (ce e acum în skill), ca reper */
 .rz-s1::before{inset:-30%;filter:blur(26px);opacity:calc(var(--i)*.55*var(--lit)*var(--k));
