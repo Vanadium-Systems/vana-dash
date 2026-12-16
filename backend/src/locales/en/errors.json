@@ -110,6 +110,7 @@
     "timeFormat": "The time in HH:mm format",
     "eachIntervalEndsAfterStart": "Each interval must end after it starts",
     "intervalEndsAfterStart": "The interval must end after it starts",
+    "embedOriginInvalid": "Invalid origin: {{value}}. Use https://domain.com, with no path and no wildcard.",
     "noOwnerAccount": "The account that public bookings belong to does not exist"
   },
   "calls": {

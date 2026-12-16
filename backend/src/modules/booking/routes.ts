@@ -6,6 +6,7 @@ import { requireIngestToken } from '../../shared/middleware/auth.js'
 import {
   BlockBodySchema,
   BookingSettingsSchema,
+  EmbedSettingsBodySchema,
   IdParamsSchema,
   PublicBookingBodySchema,
   PublicCancelBodySchema,
@@ -13,6 +14,8 @@ import {
   SlotsQuerySchema,
 } from './schema.js'
 import * as service from './service.js'
+import { bookingEmbedRoutes } from './embed-routes.js'
+import * as embed from './embed-service.js'
 import { tr } from '../../shared/lib/i18n.js'
 import { fail } from '../../shared/lib/http-error.js'
 
@@ -29,6 +32,7 @@ function sendBookingError(reply: FastifyReply, err: unknown) {
 
 export async function bookingRoutes(app: FastifyInstance) {
   const server = app.withTypeProvider<ZodTypeProvider>()
+  await app.register(bookingEmbedRoutes)
   const bookingToken = requireIngestToken('X-Booking-Token', () => config.bookingToken, 'BOOKING_TOKEN')
 
   // Validarea greșită răspunde 422 cu un cod stabil, fără detaliile zod (site-ul are propria validare).
@@ -94,6 +98,27 @@ export async function bookingRoutes(app: FastifyInstance) {
     success: true,
     data: await service.saveSettings(req.body),
   }))
+
+  server.get('/api/booking/embed', { preHandler: [app.authenticate] }, async () => ({ success: true, data: await embed.getEmbedSettings() }))
+
+  server.put('/api/booking/embed', { preHandler: [app.authenticate], schema: { body: EmbedSettingsBodySchema } }, async (req, reply) => {
+    try {
+      return { success: true, data: await embed.saveEmbedSettings(req.body) }
+    } catch (err) {
+      if (err instanceof embed.EmbedOriginError) {
+        return fail(reply, 422, 'BOOKING_EMBED_ORIGIN_INVALID', { message: tr('errors.booking.embedOriginInvalid', { value: err.invalid.join(', ') }) })
+      }
+      throw err
+    }
+  })
+
+  // Generates the token, or replaces it: the old one stops working at once.
+  server.post('/api/booking/embed/token', { preHandler: [app.authenticate] }, async () => ({ success: true, data: await embed.rotateEmbedToken() }))
+
+  server.delete('/api/booking/embed', { preHandler: [app.authenticate] }, async () => {
+    await embed.revokeEmbed()
+    return { success: true }
+  })
 
   server.get('/api/booking/preview', { preHandler: [app.authenticate], schema: { querystring: SlotsQuerySchema } }, async (req) => ({
     success: true,

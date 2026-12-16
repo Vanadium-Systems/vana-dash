@@ -46,7 +46,35 @@ export const PublicBookingBodySchema = z.object({
   topic: z.string().trim().min(5).max(1000),
   consent: z.literal(true),
   locale: z.string().regex(/^[a-z]{2}$/).optional(),
+  // IANA zone of the visitor; absent = the company's zone.
+  visitorTimeZone: z
+    .string()
+    .trim()
+    .max(64)
+    .refine((zone) => {
+      try {
+        new Intl.DateTimeFormat(undefined, { timeZone: zone })
+        return true
+      } catch {
+        return false
+      }
+    })
+    .optional(),
 })
+
+// The embed page adds a honeypot the site's own form has in the Function (Turnstile is checked there).
+export const EmbedBookingBodySchema = PublicBookingBodySchema.extend({ website: z.string().max(200).optional() })
+
+export const EmbedParamsSchema = z.object({ token: z.string().regex(/^pk_book_[0-9a-f]{32}$/) })
+
+export const EmbedPageQuerySchema = z.object({ lang: z.string().regex(/^[a-z]{2}$/).optional() })
+
+export const EmbedSettingsBodySchema = z
+  .object({
+    enabled: z.boolean(),
+    allowedOrigins: z.array(z.string().trim().max(200)).max(10),
+  })
+  .strict()
 
 export const PublicCancelBodySchema = z.object({
   token: z.string().regex(/^[A-Za-z0-9_-]{32,128}$/),

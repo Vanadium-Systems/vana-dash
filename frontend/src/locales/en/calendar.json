@@ -56,7 +56,29 @@
     "freeSlots_other": "{{count}} free slots",
     "joinCall": "Join call",
     "copyCallLink": "Copy link",
-    "callLinkCopied": "Call link copied"
+    "callLinkCopied": "Call link copied",
+    "embed": {
+      "title": "Embed on a client's site",
+      "enabled": "Embed on",
+      "origins": "Allowed sites (one per line)",
+      "originsHint": "Like https://client.com. No path, no wildcard.",
+      "save": "Save",
+      "saved": "Embed saved",
+      "saveFailed": "The embed was not saved. Check the allowed sites.",
+      "snippet": "Code to paste in the page",
+      "copy": "Copy the code",
+      "copied": "Code copied",
+      "copyFailed": "The code was not copied",
+      "rotate": "New token",
+      "rotateTitle": "Generate a new token?",
+      "rotateBody": "The old token stops working at once; pages using it need updating.",
+      "rotated": "New token generated",
+      "revoke": "Revoke",
+      "revokeTitle": "Revoke the embed?",
+      "revokeBody": "The token is deleted and pages using it stop showing the booking.",
+      "revoked": "Embed revoked",
+      "actionFailed": "The action did not go through. Try again."
+    }
   },
   "toasts": {
     "accessSaved": "Access saved",

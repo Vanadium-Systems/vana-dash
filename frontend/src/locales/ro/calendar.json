@@ -57,7 +57,29 @@
     "freeSlots_other": "{{count}} de sloturi libere",
     "joinCall": "Intră în apel",
     "copyCallLink": "Copiază linkul",
-    "callLinkCopied": "Linkul apelului e copiat"
+    "callLinkCopied": "Linkul apelului e copiat",
+    "embed": {
+      "title": "Embed pe site-ul unui client",
+      "enabled": "Embed activ",
+      "origins": "Site-uri permise (câte unul pe rând)",
+      "originsHint": "De forma https://client.ro. Fără cale, fără asterisc.",
+      "save": "Salvează",
+      "saved": "Embed-ul e salvat",
+      "saveFailed": "Embed-ul nu s-a salvat. Verifică site-urile permise.",
+      "snippet": "Cod de lipit în pagină",
+      "copy": "Copiază codul",
+      "copied": "Cod copiat",
+      "copyFailed": "Codul nu s-a copiat",
+      "rotate": "Token nou",
+      "rotateTitle": "Generezi un token nou?",
+      "rotateBody": "Token-ul vechi nu mai merge imediat; paginile care îl folosesc trebuie actualizate.",
+      "rotated": "Token nou generat",
+      "revoke": "Revocă",
+      "revokeTitle": "Revoci embed-ul?",
+      "revokeBody": "Token-ul se șterge, iar paginile care îl folosesc nu mai arată programarea.",
+      "revoked": "Embed revocat",
+      "actionFailed": "Acțiunea nu s-a făcut. Încearcă din nou."
+    }
   },
   "toasts": {
     "accessSaved": "Acces salvat",

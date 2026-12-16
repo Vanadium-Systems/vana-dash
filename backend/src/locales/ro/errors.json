@@ -111,6 +111,7 @@
     "timeFormat": "Ora în format HH:mm",
     "eachIntervalEndsAfterStart": "Fiecare interval trebuie să se termine după ce începe",
     "intervalEndsAfterStart": "Intervalul trebuie să se termine după ce începe",
+    "embedOriginInvalid": "Origine nevalidă: {{value}}. Folosește https://domeniu.ro, fără cale și fără asterisc.",
     "noOwnerAccount": "Nu există contul căruia îi aparțin programările publice"
   },
   "calls": {

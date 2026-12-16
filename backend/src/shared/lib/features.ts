@@ -734,6 +734,8 @@ const KNOWN_PREFIXES: Array<{
   { prefix: '/api/public/calls', kind: 'public' },
   // The signing page: the link token and the emailed code stand in for an account (contracts/signing-service.ts).
   { prefix: '/api/public/sign', kind: 'public' },
+  // The booking picker in an <iframe> on a client's site: the embed token in the path stands in for an account.
+  { prefix: '/api/public/booking-embed', kind: 'public' },
   // LiveKit token for a call: either a conversation member (mesaje.view) or a calls manager
   // (apeluri.manage), checked inside the service.
   { prefix: '/api/calls/:id/token', kind: 'self', methods: 'write' },

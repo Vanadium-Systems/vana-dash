@@ -17,6 +17,7 @@ import { parseRoDecimal } from '@/shared/lib/utils'
 import { companyTimeZone, intlTag } from '@/shared/lib/format'
 import { t } from '@/shared/lib/i18n'
 import { tNodes } from '@/shared/lib/i18n-nodes'
+import { BookingEmbedSettings } from './BookingEmbedSettings'
 
 // Panoul „Programări de pe site" (docs/BOOKING.md): ce orar vede vanadium.systems, ce e blocat
 // și cine a rezervat. Site-ul primește doar sloturi libere, niciodată titlurile din calendar.
@@ -163,6 +164,7 @@ export function BookingPanel({ focusBlockForm, onBookingClick }: { focusBlockFor
       </section>
 
       {settings.data ? <SettingsForm settings={settings.data} /> : null}
+      <BookingEmbedSettings />
     </div>
   )
 }

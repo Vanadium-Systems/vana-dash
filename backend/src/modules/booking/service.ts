@@ -185,14 +185,39 @@ function isUniqueViolation(err: unknown): boolean {
   return candidate?.code === '23505' || candidate?.cause?.code === '23505'
 }
 
-/** "Mar 29.09, 10:30" (or "Tue 29/09, 10:30") on the company's clock, for email subjects and push. */
-export function formatSlotLabel(date: Date, timeZone: string, locale: Locale = config.defaultLocale): string {
+function slotParts(date: Date, timeZone: string, locale: Locale): { day: string; time: string } {
   const tag = INTL_TAG[locale]
   const weekday = new Intl.DateTimeFormat(tag, { weekday: 'short', timeZone }).format(date).replace('.', '')
   const day = new Intl.DateTimeFormat(tag, { day: '2-digit', month: '2-digit', timeZone }).format(date)
   const time = new Intl.DateTimeFormat(tag, { hour: '2-digit', minute: '2-digit', timeZone }).format(date)
-  return `${weekday.charAt(0).toUpperCase()}${weekday.slice(1)} ${day}, ${time}`
+  return { day: `${weekday.charAt(0).toUpperCase()}${weekday.slice(1)} ${day}`, time }
 }
+
+/**
+ * "Mar 29.09, 10:30" (or "Tue 29/09, 10:30") on the company's clock, for email subjects and push.
+ * With a `visitorTimeZone` different from the company's, both clocks are shown, `primary` first:
+ * "Tue 12.05, 14:00 (Europe/London) · 16:00 (Europe/Bucharest)". The second clock repeats the day
+ * only when it falls on another calendar day.
+ */
+export function formatSlotLabel(
+  date: Date,
+  timeZone: string,
+  locale: Locale = config.defaultLocale,
+  visitorTimeZone?: string | null,
+  primary: 'visitor' | 'company' = 'visitor',
+): string {
+  if (!visitorTimeZone || visitorTimeZone === timeZone) {
+    const own = slotParts(date, timeZone, locale)
+    return `${own.day}, ${own.time}`
+  }
+  const [firstZone, secondZone] = primary === 'visitor' ? [visitorTimeZone, timeZone] : [timeZone, visitorTimeZone]
+  const first = slotParts(date, firstZone, locale)
+  const second = slotParts(date, secondZone, locale)
+  const secondLabel = second.day === first.day ? second.time : `${second.day}, ${second.time}`
+  return `${first.day}, ${first.time} (${firstZone}) · ${secondLabel} (${secondZone})`
+}
+
+const showsBothClocks = (visitorTimeZone: string | null, timeZone: string) => Boolean(visitorTimeZone) && visitorTimeZone !== timeZone
 
 function startOfLocalDay(now: Date, timeZone: string): Date {
   const local = wallClock(now, timeZone)
@@ -243,6 +268,7 @@ export async function createPublicBooking(input: PublicBookingInput, now = new D
           company: input.company || null,
           topic: input.topic,
           locale: input.locale ?? null,
+          visitorTimeZone: input.visitorTimeZone ?? null,
           createdAt: now,
           consentAt: now,
           cancelTokenHash: hashToken(cancelToken),
@@ -258,7 +284,7 @@ export async function createPublicBooking(input: PublicBookingInput, now = new D
 
   await emitMeetingBooked(booking)
   await notifyAfterBooking(booking, cancelToken)
-  return { bookingId: booking.id, start: booking.startAt.toISOString(), end: booking.endAt.toISOString() }
+  return { bookingId: booking.id, start: booking.startAt.toISOString(), end: booking.endAt.toISOString(), visitorTimeZone: booking.visitorTimeZone }
 }
 
 /** The visitor's address matches a prospect's email exactly: that prospect has booked a meeting. After commit; a failure here never undoes the booking. */
@@ -325,7 +351,7 @@ function cancelPageUrl(booking: typeof bookings.$inferSelect): string {
 async function notifyAfterBooking(booking: typeof bookings.$inferSelect, cancelToken: string) {
   const visitor = visitorLocale(booking)
   const timeZone = await getCompanyTimeZone()
-  const label = formatSlotLabel(booking.startAt, timeZone, visitor)
+  const label = formatSlotLabel(booking.startAt, timeZone, visitor, booking.visitorTimeZone)
   const { profile: company } = await getCompany()
   const cancelUrl = `${cancelPageUrl(booking)}?t=${encodeURIComponent(cancelToken)}`
   const callUrl = await openBookingRoom(booking)
@@ -337,7 +363,7 @@ async function notifyAfterBooking(booking: typeof bookings.$inferSelect, cancelT
       text: [
         trFor(visitor, 'emails.booking.greeting', { name: booking.name }),
         '',
-        trFor(visitor, 'emails.booking.scheduled', { label }),
+        trFor(visitor, showsBothClocks(booking.visitorTimeZone, timeZone) ? 'emails.booking.scheduledZoned' : 'emails.booking.scheduled', { label }),
         callUrl ? trFor(visitor, 'emails.booking.callLink', { url: callUrl }) : trFor(visitor, 'emails.booking.linkLater'),
         '',
         trFor(visitor, 'emails.booking.cancelHere', { cancelUrl }),
@@ -350,7 +376,7 @@ async function notifyAfterBooking(booking: typeof bookings.$inferSelect, cancelT
     // Fără numele vizitatorului: notificarea nativă trece prin Firebase (docs/BOOKING.md, Legal).
     notifyPush('calendarReminder', (locale) => ({
       title: trFor(locale, 'push.booking.newTitle'),
-      body: formatSlotLabel(booking.startAt, timeZone, locale),
+      body: formatSlotLabel(booking.startAt, timeZone, locale, booking.visitorTimeZone, 'company'),
       url: '/calendar',
       tag: `booking-${booking.id}`,
     })),
@@ -370,7 +396,7 @@ async function cancelBooking(booking: typeof bookings.$inferSelect, by: 'visitor
   if (call) await closeCallRoom(call, 'cancelled').catch((err) => console.error('[booking] call room not closed:', err))
   const visitor = visitorLocale(booking)
   const timeZone = await getCompanyTimeZone()
-  const label = formatSlotLabel(booking.startAt, timeZone, visitor)
+  const label = formatSlotLabel(booking.startAt, timeZone, visitor, booking.visitorTimeZone)
   const { profile: company } = await getCompany()
   await Promise.allSettled([
     booking.email && notifyVisitor
@@ -391,7 +417,7 @@ async function cancelBooking(booking: typeof bookings.$inferSelect, by: 'visitor
     by === 'visitor'
       ? notifyPush('calendarReminder', (locale) => ({
           title: trFor(locale, 'push.booking.cancelledTitle'),
-          body: formatSlotLabel(booking.startAt, timeZone, locale),
+          body: formatSlotLabel(booking.startAt, timeZone, locale, booking.visitorTimeZone, 'company'),
           url: '/calendar',
         }))
       : Promise.resolve(),

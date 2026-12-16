@@ -63,6 +63,7 @@
     "confirmedSubject": "Booking confirmed · {{label}}",
     "greeting": "Hello {{name}},",
     "scheduled": "The call with Vanadium Systems is scheduled for {{label}} (Romanian time), 30 minutes.",
+    "scheduledZoned": "The call with Vanadium Systems is scheduled for {{label}}, 30 minutes.",
     "linkLater": "You will get the call link by email before the meeting.",
     "cancelHere": "If you can no longer make it, cancel here: {{cancelUrl}}",
     "cancelledSubject": "Booking canceled · {{label}}",

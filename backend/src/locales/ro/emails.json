@@ -63,6 +63,7 @@
     "confirmedSubject": "Programare confirmată · {{label}}",
     "greeting": "Bună, {{name}},",
     "scheduled": "Apelul cu Vanadium Systems e programat {{label}} (ora României), 30 de minute.",
+    "scheduledZoned": "Apelul cu Vanadium Systems e programat {{label}}, 30 de minute.",
     "linkLater": "Linkul de apel îl primești pe email înainte de întâlnire.",
     "cancelHere": "Dacă nu mai poți, anulează aici: {{cancelUrl}}",
     "cancelledSubject": "Programare anulată · {{label}}",
