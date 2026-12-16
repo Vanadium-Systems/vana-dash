@@ -15,6 +15,7 @@ import { ClientsSettings } from './clients/ClientsSettings'
 import { OpsJobsSettingsCard } from './OpsJobsSettingsCard'
 import { AnalyticsSettingsCard } from './AnalyticsSettingsCard'
 import { LiveKitSettingsCard } from './LiveKitSettingsCard'
+import { PhoneCallCheckCard } from './PhoneCallCheckCard'
 import { t } from '@/shared/lib/i18n'
 import { toastError } from '@/shared/lib/errors'
 
@@ -71,6 +72,7 @@ export function SettingsPage() {
           <AssetsSettingsCard />
         </>
       ) : null}
+      <PhoneCallCheckCard />
       <MobileAppCard />
     </div>
   )

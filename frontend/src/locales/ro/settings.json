@@ -128,6 +128,15 @@
     "installed": "Versiunea instalată: {{version}}",
     "update": "Actualizează aplicația"
   },
+  "phoneCheck": {
+    "title": "Verifică telefonul",
+    "statusOk": "Permis",
+    "statusAction": "Necesită permisiune",
+    "fullScreenOk": "Aplicația are permisiunea de ecran complet pentru apeluri primite pe ecranul blocat.",
+    "fullScreenMissing": "Pe Android 14+, apelurile primite pe ecranul blocat au nevoie de permisiunea de notificare pe ecran complet.",
+    "openSettings": "Deschide setările",
+    "batteryNote": "Pe Samsung, setează Baterie → Fără restricții pentru această aplicație, altfel apelurile primite în fundal pot întârzia sau nu mai sună."
+  },
   "analytics": {
     "title": "Analitica de utilizare (PostHog)",
     "hint": "Cu o cheie de proiect, aplicația trimite la PostHog click-urile fără efect, click-urile repetate, erorile și înregistrări ale sesiunilor, cu tot textul și toate câmpurile mascate. Fără cheie nu se încarcă nimic. Gazda implicită e cea din UE.",
