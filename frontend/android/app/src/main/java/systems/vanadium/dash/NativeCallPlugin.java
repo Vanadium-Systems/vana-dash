@@ -1,8 +1,10 @@
 package systems.vanadium.dash;
 
+import android.Manifest;
 import android.app.NotificationManager;
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.media.AudioDeviceCallback;
 import android.media.AudioDeviceInfo;
 import android.media.AudioManager;
@@ -24,6 +26,8 @@ import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
+import com.getcapacitor.annotation.Permission;
+import com.getcapacitor.annotation.PermissionCallback;
 
 import java.lang.ref.WeakReference;
 
@@ -35,7 +39,12 @@ import java.lang.ref.WeakReference;
  * where Chromium puts it by itself) and "phone-mic" (Bluetooth stays on the music profile and the
  * phone's microphone records: no call profile, so the headphones keep their sound).
  */
-@CapacitorPlugin(name = "NativeCall")
+@CapacitorPlugin(
+    name = "NativeCall",
+    permissions = {
+        @Permission(strings = {Manifest.permission.BLUETOOTH_CONNECT}, alias = "bluetooth")
+    }
+)
 public class NativeCallPlugin extends Plugin {
     private static final String TAG = "VanaDashCall";
     private static WeakReference<NativeCallPlugin> instance = new WeakReference<>(null);
@@ -89,6 +98,7 @@ public class NativeCallPlugin extends Plugin {
 
     @PluginMethod
     public void startRinging(PluginCall call) {
+        NotificationMessagingService.cancelAllPendingForegroundCalls();
         stopRing();
         Uri uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE);
         ringtone = RingtoneManager.getRingtone(getContext(), uri);
@@ -112,6 +122,7 @@ public class NativeCallPlugin extends Plugin {
 
     @PluginMethod
     public void startCall(PluginCall call) {
+        NotificationMessagingService.cancelAllPendingForegroundCalls();
         Context context = getContext();
         Intent service = new Intent(context, CallService.class)
             .putExtra(CallNotifications.EXTRA_TITLE, call.getString("title", ""))
@@ -139,6 +150,10 @@ public class NativeCallPlugin extends Plugin {
         }
         String requested = call.getString("route");
         route = requested != null ? requested : defaultRoute("video".equals(call.getString("kind")));
+        if (needsBluetoothPermission(route)) {
+            requestPermissionForAlias("bluetooth", call, "bluetoothPermissionCallback");
+            return;
+        }
         apply();
         call.resolve(state());
     }
@@ -151,8 +166,29 @@ public class NativeCallPlugin extends Plugin {
             return;
         }
         route = requested;
+        if (needsBluetoothPermission(route)) {
+            requestPermissionForAlias("bluetooth", call, "bluetoothPermissionCallback");
+            return;
+        }
         apply();
         call.resolve(state());
+    }
+
+    @PermissionCallback
+    private void bluetoothPermissionCallback(PluginCall call) {
+        if (needsBluetoothPermission(route)) {
+            // Permission denied: fall back to earpiece so audio routing still succeeds.
+            route = "earpiece";
+        }
+        apply();
+        call.resolve(state());
+    }
+
+    private boolean needsBluetoothPermission(String targetRoute) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return false;
+        if (!"headset".equals(targetRoute) && !"phone-mic".equals(targetRoute)) return false;
+        return ContextCompat.checkSelfPermission(getContext(), Manifest.permission.BLUETOOTH_CONNECT)
+            != PackageManager.PERMISSION_GRANTED;
     }
 
     @PluginMethod
@@ -228,7 +264,11 @@ public class NativeCallPlugin extends Plugin {
                 wanted = new int[] {AudioDeviceInfo.TYPE_BUILTIN_SPEAKER};
                 break;
             case "headset":
-                wanted = new int[] {AudioDeviceInfo.TYPE_BLUETOOTH_SCO, AudioDeviceInfo.TYPE_BLE_HEADSET};
+                if (needsBluetoothPermission(route)) {
+                    wanted = new int[] {AudioDeviceInfo.TYPE_WIRED_HEADSET, AudioDeviceInfo.TYPE_USB_HEADSET, AudioDeviceInfo.TYPE_BUILTIN_EARPIECE};
+                } else {
+                    wanted = new int[] {AudioDeviceInfo.TYPE_BLUETOOTH_SCO, AudioDeviceInfo.TYPE_BLE_HEADSET};
+                }
                 break;
             default:
                 wanted = new int[] {AudioDeviceInfo.TYPE_WIRED_HEADSET, AudioDeviceInfo.TYPE_USB_HEADSET, AudioDeviceInfo.TYPE_BUILTIN_EARPIECE};
