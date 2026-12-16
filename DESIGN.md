@@ -52,14 +52,14 @@ Existing names are not renamed: they get the style's values. HSL triplets, as sh
 
 | Style token | Repo token | Light | Dark |
 |---|---|---|---|
-| `--bg` | `--background` | `#f2efe9` stone white | `#070d1c` deep blue, not black |
-| `--surface` | `--card`, `--popover` | `#fbfaf7` | `#0c1528` |
-| `--surface-2` | `--surface-raised`, `--surface-overlay` | `#fff` | `#111c33` |
-| `--sunken` | `--muted`, `--secondary` | `#ebe7df` | `#081022` |
-| `--text` | `--foreground` | `#16191e` | `#e6ecf7` |
-| `--text-2` | `--muted-foreground` | `#545961` | `#9ba8c1` |
-| `--text-3` | `--text-3` (new) | `#666b72` | `#8490ab` |
-| `--line` / `--line-ctl` | `--border` / `--input` | 10% ink / `#817e78` (3.9:1) | 9% / `#546899` (3.1:1) |
+| `--bg` | `--background` | `#f2efe9` stone white | `#09090b` neutral near-black (Stefan, 2026-12-16) |
+| `--surface` | `--card`, `--popover` | `#fbfaf7` | `#101012` |
+| `--surface-2` | `--surface-raised`, `--surface-overlay` | `#fff` | `#18181b` |
+| `--sunken` | `--muted`, `--secondary` | `#ebe7df` | `#0e0e10` |
+| `--text` | `--foreground` | `#16191e` | `#f4f4f5` |
+| `--text-2` | `--muted-foreground` | `#545961` | `#a1a1aa` |
+| `--text-3` | `--text-3` (new) | `#666b72` | `#8b8b94` |
+| `--line` / `--line-ctl` | `--border` / `--input` | 10% ink / `#817e78` (3.9:1) | `#27272a` / `#6f6f78` (3.9:1) |
 | `--act` | `--primary`, `--ring` | `#0a5fd8` | `#4f95ff` |
 | `--glow` | `--glow` | `#088c95` turquoise | `#46e0de` |
 | `--glow-ink` | `--glow-ink` (new) | `#07757c` | `#46e0de` |

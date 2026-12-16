@@ -10,7 +10,9 @@ const MAX_WAIT_MS = 300
 let routeCommitted: (() => void) | null = null
 
 export function navigateWithTransition(go: () => void) {
-  if (typeof document.startViewTransition !== 'function' || motionLevel() !== 'full') {
+  // Touch screens navigate at once: waiting for the snapshot made every tap feel late on phones.
+  const touch = window.matchMedia('(pointer: coarse)').matches
+  if (touch || typeof document.startViewTransition !== 'function' || motionLevel() !== 'full') {
     go()
     return
   }

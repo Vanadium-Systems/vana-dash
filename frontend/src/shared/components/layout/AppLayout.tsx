@@ -1,8 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { BookOpen, Building2, Download, Ellipsis, Inbox, LifeBuoy, LogOut, Megaphone, PanelLeftClose, PanelLeftOpen, Search, User } from 'lucide-react'
-import { guideRouteOf } from '@/modules/help/guides'
+import { guideRouteOf } from '@/modules/help/guide-route'
 import { useSupportUnread } from '@/modules/support/support-api'
-import { isUnseen, visibleReleases } from '@/modules/updates/releases'
 import { Suspense, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { CommandPalette, PALETTE_SHORTCUT } from '@/shared/components/CommandPalette'
@@ -221,7 +220,15 @@ export function AppLayout() {
   const online = useOnline()
   const supportUnread = useSupportUnread()
   const tenantOverride = getTenantOverride()
-  const unseenUpdates = session ? visibleReleases(can).filter((release) => isUnseen(release, session.updatesSeenAt)).length : 0
+  // The release notes are ~80 kB of text: loaded after the first paint, not in the entry chunk.
+  const [releases, setReleases] = useState<typeof import('@/modules/updates/releases') | null>(null)
+  useEffect(() => {
+    void import('@/modules/updates/releases').then(setReleases)
+  }, [])
+  const unseenUpdates =
+    session && releases
+      ? releases.visibleReleases(can).filter((release) => releases.isUnseen(release, session.updatesSeenAt)).length
+      : 0
   const helpUnread = unseenUpdates + (supportUnread.data?.mine ?? 0) + (supportUnread.data?.platform ?? 0)
 
   const name = sessionUserName(session)
@@ -457,7 +464,7 @@ export function AppLayout() {
             </div>
           ) : null}
           {/* Only the content waits for a page's code; the bar and the nav stay (MA10). */}
-          <div className={cn('px-page-x py-page-y', isFullWidthPage ? '' : 'mx-auto max-w-6xl')} style={{ viewTransitionName: 'page' }}>
+          <div className={cn('px-page-x py-page-y', isFullWidthPage ? '' : 'mx-auto max-w-6xl')}>
             <Suspense fallback={<ContentSkeleton />}>
               <Outlet />
             </Suspense>

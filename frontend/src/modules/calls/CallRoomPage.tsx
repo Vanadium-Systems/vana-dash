@@ -114,19 +114,9 @@ export function CallRoomPage() {
         e2eeKey,
         kind: joined.kind,
         title: call?.title ?? t('calls:title'),
-        headerActions: (
-          <>
-            <Button variant="ghost" onClick={() => navigate(backTarget)}>
-              <ArrowLeft className="h-4 w-4" />
-              {t('calls:actions.back')}
-            </Button>
-            {call && !call.conversationId ? (
-              <Button variant="outline" onClick={() => void copyCallLink(call, e2eeKey)}>
-                {t('calls:actions.copyLink')}
-              </Button>
-            ) : null}
-          </>
-        ),
+        // The call keeps running as the floating window once the page is left.
+        onBack: () => navigate(backTarget),
+        onCopyLink: call && !call.conversationId ? () => void copyCallLink(call, e2eeKey) : undefined,
         publicFallbackUrl: call && !call.conversationId ? `${call.publicUrl}#k=${encodeURIComponent(e2eeKey)}` : null,
         onLeave: (lastOut) => {
           // The last one out of a Mesaje call hangs it up, as on a phone: the card stops showing Join.
@@ -144,7 +134,7 @@ export function CallRoomPage() {
 
   if (join.isPending) {
     return (
-      <div className="space-y-3">
+      <div className="space-y-3 p-4">
         <p className="text-sm text-muted-foreground">{t('calls:room.loading')}</p>
         {/* arbitrary: viewport-height calc, no token */}
         <Skeleton className="h-[calc(100dvh-8rem)] w-full" />
@@ -155,7 +145,7 @@ export function CallRoomPage() {
   if (join.isError) {
     const closed = join.error instanceof ApiError && join.error.status === 410
     return (
-      <div className="space-y-3">
+      <div className="space-y-3 p-4">
         {back}
         <p className="text-sm text-muted-foreground">
           {closed ? t('calls:room.closed') : errorText(join.error)}
@@ -167,7 +157,7 @@ export function CallRoomPage() {
   if (!e2eeKey) {
     if (resolvingChatKey || (join.data.conversationId && e2e.status === 'loading')) {
       return (
-        <div className="space-y-3">
+        <div className="space-y-3 p-4">
           {back}
           <p className="text-sm text-muted-foreground">{t('calls:room.decryptingKey')}</p>
           {/* arbitrary: viewport-height calc, no token */}
@@ -177,7 +167,7 @@ export function CallRoomPage() {
     }
 
     return (
-      <div className="mx-auto max-w-md space-y-4 py-6">
+      <div className="mx-auto max-w-md space-y-4 p-4">
         {back}
         <Alert tone="warning" title={t('calls:room.missingKeyTitle')}>
           {join.data.conversationId ? t('calls:room.missingChatKeyBody') : t('calls:room.missingKeyBody')}
@@ -211,6 +201,6 @@ export function CallRoomPage() {
     )
   }
 
-  // arbitrary: viewport-height calc, no token
-  return <div ref={activeCall.setSlot} className="h-[calc(100dvh-6rem)] min-h-96" />
+  // Full screen, outside the shell: the room is drawn over this slot by ActiveCallHost.
+  return <div ref={activeCall.setSlot} className="h-[100dvh] w-full" />
 }
