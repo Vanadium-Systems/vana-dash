@@ -61,7 +61,11 @@ export function ContractPartyField({
   const { can } = useMe()
   const kinds = (['client', 'prospect', 'user', 'other'] as const).filter((kind) => (kind === 'prospect' ? can('clienti.view') : true))
   const [kind, setKind] = useState<CounterpartyKind>(value?.kind ?? 'client')
-  const clients = useQuery({ queryKey: ['billing-clients'], queryFn: () => api.get<InvoicingClient[]>('/api/invoicing/clients'), enabled: kind === 'client' })
+  const clients = useQuery({
+    queryKey: ['billing-clients'],
+    queryFn: () => api.get<InvoicingClient[]>('/api/invoicing/clients'),
+    enabled: kind === 'client' && can('facturi.clienti'),
+  })
   const members = useTeamMembers()
 
   const pickKind = (next: CounterpartyKind) => {

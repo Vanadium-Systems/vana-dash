@@ -33,7 +33,10 @@ public class MainActivity extends BridgeActivity {
         super.onCreate(savedInstanceState);
 
         mediaPicker = registerForActivityResult(new PickMultipleVisualMedia(MAX_PICKED_MEDIA), this::deliverPickedMedia);
-        bridge.getWebView().setWebChromeClient(new MediaPickerChromeClient());
+        WebView webView = bridge.getWebView();
+        // Allow call audio/video autoplay without showing the WebView play overlay.
+        webView.getSettings().setMediaPlaybackRequiresUserGesture(false);
+        webView.setWebChromeClient(new MediaPickerChromeClient());
     }
 
     @Override

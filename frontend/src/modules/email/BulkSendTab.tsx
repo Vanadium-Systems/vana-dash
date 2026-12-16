@@ -111,9 +111,11 @@ export function BulkSendTab() {
     }
   }
 
+  const { can } = useMe()
   const templates = useQuery({
     queryKey: ['email', 'templates'],
     queryFn: () => api.get<EmailTemplate[]>('/api/email/templates'),
+    enabled: can('email.sabloane'),
   })
 
   const settings = useQuery({
@@ -122,7 +124,6 @@ export function BulkSendTab() {
   })
   const [from, setFrom] = useIdentityKey('contact', settings.data?.identities)
 
-  const { can } = useMe()
   const platforms = useQuery({
     queryKey: ['platforms'],
     queryFn: () => api.get<Platform[]>('/api/platforms'),

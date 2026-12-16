@@ -128,6 +128,15 @@
     "installed": "Installed version: {{version}}",
     "update": "Update the app"
   },
+  "phoneCheck": {
+    "title": "Check phone settings",
+    "statusOk": "Allowed",
+    "statusAction": "Permission needed",
+    "fullScreenOk": "The app is allowed to show incoming calls full-screen on the lock screen.",
+    "fullScreenMissing": "On Android 14+, incoming calls on the lock screen require the full-screen notification permission.",
+    "openSettings": "Open settings",
+    "batteryNote": "On Samsung devices, set Battery → Unrestricted for this app, otherwise incoming calls in the background may be delayed or missed."
+  },
   "analytics": {
     "title": "Usage analytics (PostHog)",
     "hint": "With a project key the app sends PostHog dead clicks, rage clicks, errors and session recordings, with every text and every field masked. Without a key nothing loads. The default host is the EU one.",

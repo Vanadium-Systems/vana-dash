@@ -90,13 +90,18 @@ export function identityKeyForAddress(address: string, identities: EmailIdentity
 }
 
 /**
- * Oamenii care trebuie anunțați când intră un email pe cutia `identityKey`: cei care au cutia
- * atribuită (adminul le are pe toate) și care nu și-au oprit notificările de email nou.
- * `notification_prefs` null = default-urile (emailNew true).
+ * Users to notify when an email arrives on `identityKey`: those assigned the mailbox
+ * (admins see all), who have `email.view` on their role, and who have not disabled new-email
+ * notifications (`notification_prefs` null = defaults, emailNew true).
  */
 export async function userIdsForIdentity(identityKey: string): Promise<string[]> {
   const rows = await db
-    .select({ id: users.id, prefs: users.notificationPrefs })
+    .select({
+      id: users.id,
+      prefs: users.notificationPrefs,
+      roleKind: roles.kind,
+      roleFeatures: roles.features,
+    })
     .from(users)
     .leftJoin(roles, eq(roles.id, users.roleId))
     .leftJoin(
@@ -114,7 +119,10 @@ export async function userIdsForIdentity(identityKey: string): Promise<string[]>
         or(eq(roles.kind, 'admin'), isNotNull(userMailboxes.id)),
       ),
     )
-  return rows.filter((r) => r.prefs?.emailNew !== false).map((r) => r.id)
+  return rows
+    .filter((r) => r.prefs?.emailNew !== false)
+    .filter((r) => r.roleKind === 'admin' || (r.roleFeatures ?? []).includes('email.view'))
+    .map((r) => r.id)
 }
 
 /**

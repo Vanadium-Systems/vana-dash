@@ -153,6 +153,7 @@ export function TeamPage() {
     queries: (members.data ?? []).map((member) => ({
       queryKey: ['team', 'mailboxes', member.id],
       queryFn: () => api.get<{ identityKeys: string[] }>(`/api/team/members/${member.id}/mailboxes`),
+      enabled: can('email.cutii'),
       staleTime: 60_000,
     })),
   })

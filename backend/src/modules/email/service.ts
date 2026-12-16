@@ -19,7 +19,6 @@ import {
 } from './outreach-mailboxes-service.js'
 import { isLocalSmtpHost, sendViaSmtp } from '../../shared/lib/smtp.js'
 import { resolvePeriod } from '../../shared/lib/period.js'
-import { wrapBulkCampaignHtml } from './campaign-layout.js'
 import { htmlToPlainText } from './html-to-text.js'
 import { inlineStoredImages } from './images-service.js'
 import { getEmailSettings, resolveFromAddress } from './settings-service.js'
@@ -35,7 +34,6 @@ import type {
   TemplateCreateSchema,
   TemplateUpdateSchema,
 } from './schema.js'
-import { getCompany } from '../../shared/lib/company.js'
 import { emitProspectEvent } from '../../shared/lib/prospect-events.js'
 import { pauseSequenceIfBouncing } from './sequences-service.js'
 import { tr } from '../../shared/lib/i18n.js'
@@ -195,9 +193,9 @@ function appendUnsubscribeFooter(body: string, recipientEmail: string): string {
 
 function unsubscribeFooterHtml(recipientEmail: string): string {
   const token = buildUnsubscribeToken(recipientEmail)
-  if (!token) return `<p style="margin:0;color:#94a3b8;font-size:12px">${escapeHtml(config.emailUnsubscribeText)}</p>`
+  if (!token) return `<p style="margin-top:16px;font-size:12px;color:#666">${escapeHtml(config.emailUnsubscribeText)}</p>`
   const url = `${config.frontendOrigin}/api/email/unsubscribe/${token}`
-  return `<a href="${escapeHtml(url)}" style="display:inline-block;border:1px solid #cbd5e1;color:#64748b;text-decoration:none;font-size:12px;padding:8px 18px;border-radius:999px">Dezabonează-te</a>`
+  return `<p style="margin-top:16px;font-size:12px;color:#666"><a href="${escapeHtml(url)}" style="color:#666">Dezabonează-te</a></p>`
 }
 
 /**
@@ -254,7 +252,8 @@ export async function sendCampaignEmail(params: SendCampaignEmailParams): Promis
   // derivat din el (htmlToPlainText), nu invers.
   const renderedBodyHtml = renderBody(template.body, nume)
   const text = appendUnsubscribeFooter(htmlToPlainText(renderedBodyHtml), to) + sig.text
-  const html = wrapBulkCampaignHtml(`${renderedBodyHtml}${sig.html}`, unsubscribeFooterHtml(to), (await getCompany()).profile.name)
+  // Plain personal email layout: template body + mailbox signature + simple unsubscribe line.
+  const html = `${renderedBodyHtml}${sig.html}${unsubscribeFooterHtml(to)}`
   const { html: sendHtml, attachments: inlineImageAttachments } = await inlineStoredImages(html)
   const resolvedAttachments = [
     ...inlineImageAttachments,

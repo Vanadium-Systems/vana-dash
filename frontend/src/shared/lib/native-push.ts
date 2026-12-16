@@ -3,9 +3,8 @@ import { PushNotifications } from '@capacitor/push-notifications'
 import { api } from './api'
 import { hasNativeCall } from './native-call'
 
-// Canalul nativ FCM al APK-ului (Contract C) — web-push-ul browserelor trăiește în SW,
-// WebView nu are prin ce să-l primească. Token-ul se înregistrează la login și se șterge
-// la logout; notificările ajung pe ambele canale din backend (notifyPush fan-out).
+// Native FCM channel for the Android APK: WebView cannot receive browser web-push.
+// The token and native call capability are synced on every app start and removed on logout.
 
 const TOKEN_KEY = 'fcm-device-token'
 
@@ -16,6 +15,12 @@ export function isPushNativeAvailable(): boolean {
 export async function registerNativeDeviceToken(): Promise<void> {
   if (!isPushNativeAvailable()) return
 
+  // Re-sync cached token and native call capability on every app start (e.g. after an APK update).
+  const cachedToken = localStorage.getItem(TOKEN_KEY)
+  if (cachedToken) {
+    void api.post('/api/push/device', { token: cachedToken, callUi: hasNativeCall }).catch(() => {})
+  }
+
   const { PushNotifications: Push } = await import('@capacitor/push-notifications')
 
   await new Promise<void>((resolve) => {
@@ -24,18 +29,25 @@ export async function registerNativeDeviceToken(): Promise<void> {
         resolve()
         return
       }
-      const timeout = setTimeout(resolve, 15_000)
-      Push.addListener('registration', (token) => {
+      let settled = false
+      const done = () => {
+        if (settled) return
+        settled = true
         clearTimeout(timeout)
+        void regHandle.then((h) => h.remove())
+        void errHandle.then((h) => h.remove())
+        resolve()
+      }
+      const timeout = setTimeout(done, 15_000)
+      const regHandle = Push.addListener('registration', (token) => {
         localStorage.setItem(TOKEN_KEY, token.value)
         void api
           .post('/api/push/device', { token: token.value, callUi: hasNativeCall })
           .catch(() => {})
-          .finally(resolve)
+          .finally(done)
       })
-      Push.addListener('registrationError', () => {
-        clearTimeout(timeout)
-        resolve()
+      const errHandle = Push.addListener('registrationError', () => {
+        done()
       })
       Push.register()
     })
