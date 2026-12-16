@@ -1,8 +1,9 @@
-import { Bell, CalendarDays, Copy, Link2, MapPin, MessageSquareShare, MoreHorizontal, Pencil, Repeat, Trash2, Users } from 'lucide-react'
-import type { ReactNode } from 'react'
+import { Bell, CalendarDays, Copy, Link2, MapPin, MessageSquareShare, MoreHorizontal, Pencil, Repeat, StickyNote, Trash2, Users, Video } from 'lucide-react'
+import { useState, type ReactNode } from 'react'
 import { Button } from '@/shared/components/ui/button'
 import { DropdownMenuItem, DropdownMenuTrigger } from '@/shared/components/ui/dropdown-menu'
 import { ResponsiveMenu, ResponsiveMenuContent } from '@/shared/components/ui/responsive-menu'
+import { Textarea } from '@/shared/components/ui/textarea'
 import { intlTag } from '@/shared/lib/format'
 import { eventColors } from '@/shared/lib/tag-colors'
 import { t } from '@/shared/lib/i18n'
@@ -40,23 +41,45 @@ export function EventReadView({
   canEdit,
   canDuplicate,
   canShare,
+  canStartCall,
+  startingCall,
+  canQuickNote,
+  savingNote,
   onEdit,
   onDelete,
   onDuplicate,
   onShare,
   onCopyLink,
+  onStartCall,
+  onSaveQuickNote,
 }: {
   occ: CalendarOccurrence
   canEdit: boolean
   canDuplicate: boolean
   canShare: boolean
+  canStartCall?: boolean
+  startingCall?: boolean
+  canQuickNote?: boolean
+  savingNote?: boolean
   onEdit: () => void
   onDelete: () => void
   onDuplicate: () => void
   onShare: () => void
   onCopyLink: () => void
+  onStartCall?: () => void
+  onSaveQuickNote?: (body: string) => Promise<void> | void
 }) {
+  const [noteOpen, setNoteOpen] = useState(false)
+  const [noteBody, setNoteBody] = useState('')
   const people = occ.isCommon && occ.ownerName ? [occ.ownerName, ...occ.attendees.map((a) => a.name)] : []
+
+  async function submitQuickNote() {
+    const trimmed = noteBody.trim()
+    if (!trimmed || !onSaveQuickNote) return
+    await onSaveQuickNote(trimmed)
+    setNoteBody('')
+    setNoteOpen(false)
+  }
   return (
     <div className="space-y-4">
       <div className="flex items-start gap-3">
@@ -96,11 +119,52 @@ export function EventReadView({
         {occ.description ? <p className="line-clamp-6 whitespace-pre-wrap break-words text-sm">{occ.description}</p> : null}
       </div>
 
+      {noteOpen && canQuickNote ? (
+        <div className="space-y-2 border-t pt-3">
+          <Textarea
+            rows={3}
+            value={noteBody}
+            onChange={(e) => setNoteBody(e.target.value)}
+            placeholder={t('calendar:read.quickNotePlaceholder')}
+            aria-label={t('calendar:read.quickNote')}
+            disabled={savingNote}
+            autoFocus
+          />
+          <div className="flex justify-end gap-2">
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              disabled={savingNote}
+              onClick={() => {
+                setNoteBody('')
+                setNoteOpen(false)
+              }}
+            >
+              {t('common:actions.cancel')}
+            </Button>
+            <Button type="button" size="sm" disabled={savingNote || !noteBody.trim()} onClick={() => void submitQuickNote()}>
+              {t('calendar:read.quickNoteSave')}
+            </Button>
+          </div>
+        </div>
+      ) : null}
+
       <div className="flex flex-wrap items-center gap-2 border-t pt-3 max-sm:sticky max-sm:bottom-0 max-sm:bg-card">
         {canEdit ? (
           <Button onClick={onEdit}>
             <Pencil className="h-4 w-4" /> {t('common:actions.edit')}
             <kbd className="ml-1 font-sans text-xs opacity-70 max-sm:hidden">E</kbd>
+          </Button>
+        ) : null}
+        {canStartCall && onStartCall ? (
+          <Button variant="outline" disabled={startingCall} onClick={onStartCall}>
+            <Video className="h-4 w-4" /> {t('calendar:read.startCall')}
+          </Button>
+        ) : null}
+        {canQuickNote && onSaveQuickNote ? (
+          <Button variant="outline" onClick={() => setNoteOpen((v) => !v)}>
+            <StickyNote className="h-4 w-4" /> {t('calendar:read.quickNote')}
           </Button>
         ) : null}
         {canDuplicate ? (

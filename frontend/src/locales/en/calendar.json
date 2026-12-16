@@ -254,7 +254,12 @@
     "viewOnly": "{{name}}'s calendar is view only",
     "notFound": "This event no longer exists or is not in this period",
     "reminders_one": "{{count}} notification",
-    "reminders_other": "{{count}} notifications"
+    "reminders_other": "{{count}} notifications",
+    "startCall": "Start call",
+    "quickNote": "Quick note",
+    "quickNotePlaceholder": "Write a note about this event...",
+    "quickNoteSave": "Save note",
+    "quickNoteSaved": "Note saved"
   },
   "reminders": {
     "label": "Notifications",
