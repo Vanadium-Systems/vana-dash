@@ -261,5 +261,21 @@
     "accept": "Răspunde",
     "decline": "Respinge",
     "declinedBy": "{{name}} a respins apelul"
+  },
+  "voice": {
+    "record": "Înregistrează o notă vocală (ține apăsat, sau apasă ca să înregistrezi fără să ții)",
+    "send": "Trimite nota vocală",
+    "discard": "Șterge înregistrarea",
+    "recording": "Înregistrare în curs",
+    "holdHint": "← glisează ca să anulezi · ↑ ca să blochezi",
+    "lockedHint": "Înregistrare blocată",
+    "denied": "Microfonul e blocat. Permite accesul din setările browserului și încearcă din nou.",
+    "noMic": "Nu am găsit niciun microfon.",
+    "micFailed": "Nu am putut porni microfonul.",
+    "unsupported": "Browserul ăsta nu poate înregistra audio.",
+    "play": "Redă nota vocală",
+    "pause": "Pauză",
+    "seek": "Poziția în nota vocală",
+    "speed": "Viteză de redare {{rate}}×, schimbă"
   }
 }

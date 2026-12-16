@@ -21,6 +21,7 @@ import { useDecrypted, type Decrypted, type ResolvedAttachment } from './crypto/
 import { saveDecrypted } from './crypto/files'
 import { useAttachmentUrl } from './crypto/useAttachmentUrl'
 import { isEmojiOnly } from './emoji/emoji-only'
+import { VoicePlayer } from './voice/VoicePlayer'
 import { toastError } from '@/shared/lib/errors'
 
 // One message. Yours on the right in the tinted bubble, the others' on the left; in a group, the
@@ -564,6 +565,7 @@ function AttachmentItem({
   const isImage = IMAGE_TYPES.includes(attachment.contentType)
   const isVideo = VIDEO_TYPES.includes(attachment.contentType)
   const thumbUrl = useAttachmentUrl(attachment, 'thumb', isImage)
+  if (attachment.contentType.startsWith('audio/')) return <VoicePlayer attachment={attachment} />
   if (isImage) {
     const box = attachment.key?.width && attachment.key.height ? { aspectRatio: `${attachment.key.width} / ${attachment.key.height}` } : undefined
     return (

@@ -1,4 +1,4 @@
-import { Camera, FileText, Hash, Images, Paperclip, Reply, RotateCw, SendHorizontal, X } from 'lucide-react'
+import { Camera, FileText, Hash, Images, Mic, Paperclip, Reply, RotateCw, SendHorizontal, X } from 'lucide-react'
 import {
   forwardRef,
   useEffect,
@@ -27,6 +27,8 @@ import { closedShortcode, findByShortcode, loadEmoji, matchShortcodes, openShort
 import { EMOJI_LISTBOX_ID, EmojiAutocomplete, emojiOptionId } from './emoji/EmojiAutocomplete'
 import { EmojiPicker } from './emoji/EmojiPicker'
 import type { OutgoingAttachment, RefInput } from './useThreadMessages'
+import { RecordingBar } from './voice/RecordingBar'
+import { canRecordVoice, useVoiceNote } from './voice/useVoiceNote'
 
 // Compunerea (fișa „Mesaje"): textarea care crește până la 6 rânduri, Enter trimite,
 // Shift+Enter rând nou. Atașamente: agrafă la vedere, drag & drop și lipire din clipboard pe
@@ -89,6 +91,8 @@ export const Composer = forwardRef<
   const [pickerOpen, setPickerOpen] = useState(false)
   const [previewing, setPreviewing] = useState<PendingUpload | null>(null)
   const lastTyping = useRef(0)
+  // Length of each voice note being uploaded; such an upload is sent as its own message when done.
+  const voiceSeconds = useRef(new Map<string, number>())
   const [dragging, setDragging] = useState(false)
   const [attachOpen, setAttachOpen] = useState(false)
   const [emojiData, setEmojiData] = useState<EmojiEntry[]>([])
@@ -215,7 +219,9 @@ export const Composer = forwardRef<
         setUploads((current) => current.map((u) => (u.localId === localId ? { ...u, file } : u)))
       }
       // Encrypted here: the server stores bytes it cannot open, the key goes into the message.
-      const key = await uploadEncrypted(file)
+      const uploaded = await uploadEncrypted(file)
+      const durationSec = voiceSeconds.current.get(localId)
+      const key = durationSec ? { ...uploaded, durationSec } : uploaded
       const attachment: OutgoingAttachment = {
         id: key.id,
         filename: file.name,
@@ -224,6 +230,12 @@ export const Composer = forwardRef<
         encrypted: true,
         mediaKind: file.type.startsWith('image/') ? 'image' : 'file',
         key,
+      }
+      if (durationSec) {
+        voiceSeconds.current.delete(localId)
+        onSend({ body: '', attachments: [attachment], refs: [] })
+        setUploads((current) => current.filter((u) => u.localId !== localId))
+        return
       }
       setUploads((current) => current.map((u) => (u.localId === localId ? { ...u, status: 'done', attachment } : u)))
     } catch {
@@ -240,6 +252,15 @@ export const Composer = forwardRef<
     setUploads((current) => [...current, { localId, file, status: 'uploading', attachment: null }])
     void upload(localId, file)
   }
+
+  const sendVoice = (file: File, durationSec: number) => {
+    const localId = crypto.randomUUID()
+    voiceSeconds.current.set(localId, durationSec)
+    setUploads((current) => [...current, { localId, file, status: 'uploading', attachment: null }])
+    void upload(localId, file)
+  }
+  const voice = useVoiceNote(sendVoice, conversationId)
+  const showMic = canRecordVoice() && !body.trim() && !uploads.some((u) => u.attachment) && refs.length === 0
 
   const startMany = (files: FileList | null) => {
     if (!files) return
@@ -424,6 +445,10 @@ export const Composer = forwardRef<
       ) : null}
 
       <div className="flex items-end gap-2" ref={attachRef}>
+        {voice.phase !== 'idle' ? (
+          <RecordingBar phase={voice.phase} seconds={voice.seconds} onCancel={voice.cancel} />
+        ) : (
+          <>
         {attachOpen ? (
           <div
             role="menu"
@@ -477,6 +502,25 @@ export const Composer = forwardRef<
           className="min-h-9 rounded-[1.25rem] px-4 py-2"
         />
         <EmojiPicker onPick={insertAtCursor} disabled={disabled} />
+          </>
+        )}
+        {showMic || voice.phase !== 'idle' ? (
+          <Button
+            type="button"
+            size="icon"
+            className="h-9 w-9 shrink-0 touch-none select-none rounded-full"
+            onPointerDown={voice.onPointerDown}
+            onPointerMove={voice.onPointerMove}
+            onPointerUp={voice.onPointerUp}
+            onPointerCancel={voice.onPointerCancel}
+            onContextMenu={(e) => e.preventDefault()}
+            onClick={voice.onClick}
+            disabled={disabled}
+            aria-label={voice.phase === 'locked' ? t('messages:voice.send') : t('messages:voice.record')}
+          >
+            {voice.phase === 'locked' ? <SendHorizontal className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
+          </Button>
+        ) : (
         <Button
           type="button"
           size="icon"
@@ -487,6 +531,7 @@ export const Composer = forwardRef<
         >
           <SendHorizontal className="h-4 w-4" />
         </Button>
+        )}
       </div>
 
       {suggesting ? <EmojiAutocomplete entries={suggestions} query={shortcode?.query ?? ''} activeIndex={Math.min(emojiIndex, suggestions.length - 1)} onPick={pickSuggestion} /> : null}
