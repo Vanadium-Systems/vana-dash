@@ -36,13 +36,25 @@ async function createPerson(label: string, features: string[]) {
   return { person: person!, cookie: await sessionToken(app, person!.id, person!.sessionVersion) }
 }
 
-const owner = await createPerson('owner', ['clienti.view', 'clienti.prospectare', 'alerte.view', 'echipa.tokenuri', 'asistent.view', 'email.view'])
+const owner = await createPerson('owner', [
+  'clienti.view',
+  'clienti.prospectare',
+  'alerte.view',
+  'echipa.tokenuri',
+  'asistent.view',
+  'email.view',
+  'platforme.view',
+  'server.view',
+  'facturi.contracte',
+  'setari.firma',
+  'echipa.istoric',
+])
 
-async function mint(name: string, features?: string[]) {
+async function mint(name: string, features?: string[], cookie = owner.cookie) {
   const res = await app.inject({
     method: 'POST',
     url: '/api/me/api-tokens',
-    cookies: { vana_session: owner.cookie },
+    cookies: { vana_session: cookie },
     payload: features ? { name, features } : { name },
   })
   expect(res.statusCode).toBe(201)
@@ -55,6 +67,7 @@ const writeToken = await mint('mcp-write', ['clienti.view', 'clienti.prospectare
 const emailToken = await mint('mcp-email', ['email.view'])
 const otherEmailToken = await mint('mcp-email-other', ['email.view'])
 const assistantToken = await mint('mcp-assistant', ['asistent.view'])
+const diagToken = await mint('mcp-diag', ['platforme.view', 'server.view', 'facturi.view', 'facturi.contracte', 'setari.view', 'setari.firma', 'echipa.istoric'], adminCookie)
 
 afterAll(async () => {
   const names = [`Acme MCP ${stamp}`, `Acme MCP research ${stamp}`, `Acme MCP bad ${stamp}`, `Acme MCP free ${stamp}`]
@@ -118,6 +131,38 @@ describe('mcp endpoint', () => {
     expect(Array.isArray(JSON.parse(allowed.json().result.content[0].text))).toBe(true)
     const denied = await rpc('tools/call', { name: 'list_alerts', arguments: {} }, withToken(viewToken))
     expect(denied.json().error ?? denied.json().result?.isError).toBeTruthy()
+  })
+
+  it('diagnostic read-only tools are exposed only with their matching features', async () => {
+    const diagTools = ['list_sync_logs', 'get_system_status', 'list_contracts', 'list_settings', 'get_audit_log']
+    const allowedNames = await toolNames(diagToken)
+    const viewNames = await toolNames(viewToken)
+    expect(allowedNames).toEqual(expect.arrayContaining(diagTools))
+    for (const name of diagTools) {
+      expect(viewNames).not.toContain(name)
+      const denied = await rpc('tools/call', { name, arguments: {} }, withToken(viewToken))
+      expect(denied.json().error ?? denied.json().result?.isError).toBeTruthy()
+    }
+
+    const statusRes = await rpc('tools/call', { name: 'get_system_status', arguments: { query: { range: '1d' } } }, withToken(diagToken))
+    expect(statusRes.statusCode).toBe(200)
+    expect(statusRes.json().result.isError).toBeFalsy()
+    expect(JSON.parse(statusRes.json().result.content[0].text)).toHaveProperty('signals')
+
+    const contractsRes = await rpc('tools/call', { name: 'list_contracts', arguments: { query: { pageSize: 10 } } }, withToken(diagToken))
+    expect(contractsRes.statusCode).toBe(200)
+    expect(contractsRes.json().result.isError).toBeFalsy()
+    expect(JSON.parse(contractsRes.json().result.content[0].text)).toHaveProperty('items')
+
+    const settingsRes = await rpc('tools/call', { name: 'list_settings', arguments: {} }, withToken(diagToken))
+    expect(settingsRes.statusCode).toBe(200)
+    expect(settingsRes.json().result.isError).toBeFalsy()
+    expect(JSON.parse(settingsRes.json().result.content[0].text)).toHaveProperty('profile')
+
+    const auditRes = await rpc('tools/call', { name: 'get_audit_log', arguments: { query: { limit: 5 } } }, withToken(diagToken))
+    expect(auditRes.statusCode).toBe(200)
+    expect(auditRes.json().result.isError).toBeFalsy()
+    expect(Array.isArray(JSON.parse(auditRes.json().result.content[0].text))).toBe(true)
   })
 
   it('refuses assistant action confirmation and rejection to bearer tokens with assistant access', async () => {
