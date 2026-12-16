@@ -192,6 +192,18 @@
       "trash_one": "Conversație mutată în Coș",
       "trash_few": "{{count}} conversații mutate în Coș",
       "trash_other": "{{count}} de conversații mutate în Coș"
+    },
+    "bulk": {
+      "working": "Se aplică…",
+      "read_one": "Conversație marcată ca citită",
+      "read_few": "{{count}} conversații marcate ca citite",
+      "read_other": "{{count}} de conversații marcate ca citite",
+      "unread_one": "Conversație marcată ca necitită",
+      "unread_few": "{{count}} conversații marcate ca necitite",
+      "unread_other": "{{count}} de conversații marcate ca necitite",
+      "snoozed_one": "Conversație amânată",
+      "snoozed_few": "{{count}} conversații amânate",
+      "snoozed_other": "{{count}} de conversații amânate"
     }
   },
   "thread": {

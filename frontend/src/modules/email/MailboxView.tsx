@@ -2,6 +2,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import { Archive, Check, ChevronLeft, ChevronRight, Mail, RefreshCw, ShieldAlert, Trash2 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
 import { useSearchParams } from 'react-router-dom'
+import { toast } from 'sonner'
 import { FileViewer } from '@/shared/components/FileViewer'
 import { Button } from '@/shared/components/ui/button'
 import { EmptyState } from '@/shared/components/ui/empty-state'
@@ -202,9 +203,11 @@ export function MailboxView({ view }: { view: Extract<EmailView, { kind: 'mailbo
       const ids = targets.filter((thread) => thread.latestMessageId).map((thread) => thread.latestMessageId as string)
       return api.post('/api/email/messages/bulk-update', { ids, patch })
     },
-    onSuccess: () => {
+    onSuccess: (_data, { targets, patch }) => {
       invalidate()
       selection.clear()
+      const kind = patch.snoozedUntil ? 'snoozed' : patch.isRead ? 'read' : 'unread'
+      toast.success(t(`email:toasts.bulk.${kind}`, { count: targets.length }))
     },
     onError: (err) => toastError(err),
   })
@@ -293,6 +296,9 @@ export function MailboxView({ view }: { view: Extract<EmailView, { kind: 'mailbo
 
   const selectionActions = (
     <>
+      <span role="status" aria-live="polite" className="text-sm text-muted-foreground">
+        {bulkUpdate.isPending ? t('email:toasts.bulk.working') : ''}
+      </span>
       <Button variant="ghost" size="sm" onClick={() => move(selectedThreads, 'archive')}>
         <Archive className="h-4 w-4" /> {t('common:actions.archive')}
       </Button>
@@ -303,10 +309,10 @@ export function MailboxView({ view }: { view: Extract<EmailView, { kind: 'mailbo
       <Button variant="ghost" size="sm" onClick={() => move(selectedThreads, 'trash')}>
         <Trash2 className="h-4 w-4" /> {t('common:actions.delete')}
       </Button>
-      <Button variant="ghost" size="sm" onClick={() => bulkUpdate.mutate({ targets: selectedThreads, patch: { isRead: true } })}>
+      <Button variant="ghost" size="sm" disabled={bulkUpdate.isPending} onClick={() => bulkUpdate.mutate({ targets: selectedThreads, patch: { isRead: true } })}>
         {t('email:list.read')}
       </Button>
-      <Button variant="ghost" size="sm" onClick={() => bulkUpdate.mutate({ targets: selectedThreads, patch: { isRead: false } })}>
+      <Button variant="ghost" size="sm" disabled={bulkUpdate.isPending} onClick={() => bulkUpdate.mutate({ targets: selectedThreads, patch: { isRead: false } })}>
         {t('common:states.unread')}
       </Button>
     </>
@@ -418,6 +424,9 @@ export function MailboxView({ view }: { view: Extract<EmailView, { kind: 'mailbo
       {/* Phone: the selection floats at the bottom, where the thumb is. */}
       {!selectedId && phone ? (
         <SelectionBar count={selection.count} allSelected={selection.allSelected} onSelectAll={selection.selectAll} onClear={selection.clear}>
+          <span role="status" aria-live="polite" className="text-sm text-muted-foreground">
+        {bulkUpdate.isPending ? t('email:toasts.bulk.working') : ''}
+      </span>
           <Button variant="ghost" size="icon-sm" title={t('common:actions.archive')} aria-label={t('common:actions.archive')} onClick={() => move(selectedThreads, 'archive')}>
             <Archive className="h-4 w-4" />
           </Button>
@@ -425,7 +434,7 @@ export function MailboxView({ view }: { view: Extract<EmailView, { kind: 'mailbo
           <Button variant="ghost" size="icon-sm" title={t('common:actions.delete')} aria-label={t('common:actions.delete')} onClick={() => move(selectedThreads, 'trash')}>
             <Trash2 className="h-4 w-4" />
           </Button>
-          <Button variant="ghost" size="sm" onClick={() => bulkUpdate.mutate({ targets: selectedThreads, patch: { isRead: true } })}>
+          <Button variant="ghost" size="sm" disabled={bulkUpdate.isPending} onClick={() => bulkUpdate.mutate({ targets: selectedThreads, patch: { isRead: true } })}>
             {t('email:list.read')}
           </Button>
         </SelectionBar>
