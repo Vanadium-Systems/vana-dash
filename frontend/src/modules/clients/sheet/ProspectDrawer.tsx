@@ -1,4 +1,4 @@
-import { useCallback } from 'react'
+import { useCallback, useMemo } from 'react'
 import { Navigate, useNavigate, useSearchParams } from 'react-router-dom'
 import { SidePeek } from '@/shared/components/ui/side-peek'
 import { useMediaQuery } from '@/shared/hooks/use-media-query'
@@ -29,12 +29,19 @@ export function ProspectDrawer({ list }: { list: ListState }) {
     [setSearchParams],
   )
   const close = useCallback(() => setProspect(null), [setProspect])
+  // The page's filters, search and page number travel with the sheet so its Back lands on the same list.
+  const listSearch = useMemo(() => {
+    const params = new URLSearchParams(searchParams)
+    params.delete(PROSPECT_PARAM)
+    const text = params.toString()
+    return text ? `?${text}` : ''
+  }, [searchParams])
 
   if (!id) return null
-  if (!desktop) return <Navigate to={`/clients/${id}`} replace state={{ list }} />
+  if (!desktop) return <Navigate to={{ pathname: `/clients/${id}`, search: listSearch }} replace state={{ list }} />
   return (
     <SidePeek open onClose={close} title={t('clients:sheet.drawerTitle')} className="prospect-drawer md:w-[min(1000px,calc(100vw-64px))]">
-      <ProspectSheetView id={id} variant="drawer" list={list} onOpen={setProspect} onGone={close} onExpand={() => navigate(`/clients/${id}`, { state: { list } })} />
+      <ProspectSheetView id={id} variant="drawer" list={list} onOpen={setProspect} onGone={close} onExpand={() => navigate({ pathname: `/clients/${id}`, search: listSearch }, { state: { list } })} />
     </SidePeek>
   )
 }

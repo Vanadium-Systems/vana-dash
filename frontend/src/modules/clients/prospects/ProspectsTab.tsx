@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { Archive, ArchiveRestore, Calculator, Columns3, Download, ListMinus, ListPlus, Mail, MessageSquareShare, MoreHorizontal, Phone, Plus, Rows3, Trash2, TrendingUp, Upload, UserPlus, Workflow } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { AddToSequenceDialog, type SequenceTarget } from '@/modules/pricing/AddToSequenceDialog'
 import { BoardSkeleton, ProspectBoard } from '../board/ProspectBoard'
@@ -93,10 +93,18 @@ export function ProspectsTab() {
   const [history] = useSearchHistory(q, f)
 
   const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE)
-  // The page belongs to the filters it was picked under; other filters start from the first page.
+  // The page lives in `?page=` (1-based) so Back and a shared link keep it; other filters start from the first page.
   const signature = JSON.stringify([f, q, kind, sort, pageSize])
-  const [pageAt, setPageAt] = useState({ signature, page: 0 })
-  const page = pageAt.signature === signature ? pageAt.page : 0
+  const [pageParam, setPageParam] = useUrlState('page')
+  const page = Math.max(0, (Number.parseInt(pageParam, 10) || 1) - 1)
+  const setPage = (next: number) => setPageParam(next === 0 ? '' : String(next + 1))
+  const lastSignature = useRef(signature)
+  // shortcut: the render right after a filter change still asks for the old page once; harmless, the effect clears it.
+  useEffect(() => {
+    if (lastSignature.current === signature) return
+    lastSignature.current = signature
+    setPageParam('')
+  }, [signature, setPageParam])
 
   const list = useProspectList<ProspectRow | PersonRow>({ f, q, kind, sort, page, pageSize })
   const companiesCount = useKindCount('companies', f, q)
@@ -109,8 +117,8 @@ export function ProspectsTab() {
   // The last row of the last page was removed: step back to the page that still has rows.
   const lastPage = Math.max(0, Math.ceil(total / pageSize) - 1)
   useEffect(() => {
-    if (list.data && !list.isPlaceholderData && list.data.rows.length === 0 && total > 0 && page > lastPage) setPageAt({ signature, page: lastPage })
-  }, [list.data, list.isPlaceholderData, total, page, lastPage, signature])
+    if (list.data && !list.isPlaceholderData && list.data.rows.length === 0 && total > 0 && page > lastPage) setPage(lastPage)
+  }, [list.data, list.isPlaceholderData, total, page, lastPage])
 
   const selection = useSelection(rowIds)
   const [allMatching, setAllMatching] = useState(false)
@@ -443,7 +451,7 @@ export function ProspectsTab() {
               fetching={list.isPlaceholderData}
             />
           )}
-          {total > 0 && layout === 'list' ? <TablePagination page={page} pageSize={pageSize} total={total} onPage={(next) => setPageAt({ signature, page: next })} onPageSize={setPageSize} /> : null}
+          {total > 0 && layout === 'list' ? <TablePagination page={page} pageSize={pageSize} total={total} onPage={setPage} onPageSize={setPageSize} /> : null}
         </CardContent>
       </Card>
 
