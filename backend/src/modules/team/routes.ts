@@ -5,6 +5,7 @@ import { AccessError } from '../access/service.js'
 import { InviteMemberSchema, MemberMailboxesSchema, UpdateMemberSchema } from '../access/schema.js'
 import {
   deleteMember,
+  getMemberAccessSummary,
   getMemberMailboxes,
   inviteMember,
   listMembers,
@@ -56,6 +57,11 @@ export async function teamRoutes(app: FastifyInstance) {
   server.post('/api/team/members/:id/reset-password', { preHandler: [app.authenticate] }, async (req) => ({
     success: true,
     data: await sendPasswordReset(req.me, (req.params as { id: string }).id),
+  }))
+
+  server.get('/api/team/members/:id/access', { preHandler: [app.authenticate] }, async (req) => ({
+    success: true,
+    data: await getMemberAccessSummary((req.params as { id: string }).id),
   }))
 
   server.get('/api/team/members/:id/mailboxes', { preHandler: [app.authenticate] }, async (req) => ({

@@ -106,5 +106,28 @@
     "title": "Ștergi pe {{name}}?",
     "invitedBody": "Invitația nu mai poate fi folosită. Adresa poate fi invitată din nou oricând.",
     "disabledBody": "Dispare din echipă și nu mai poate fi reactivat. Mesajele și folderele lui rămân; mută-i întâi folderele dacă au nevoie de ele colegii. Adresa poate fi invitată din nou."
+  },
+  "access": {
+    "title": "Ce vede {{name}}",
+    "inspectTooltip": "Vezi accesul",
+    "inspectAction": "Vezi ce poate accesa {{member}}",
+    "loadFailed": "Nu am putut încărca rezumatul de acces.",
+    "featuresTitle": "Funcționalități active ({{count}})",
+    "noFeatures": "Nicio funcționalitate activă.",
+    "allMailboxesAdmin": "Toate cutiile de email (admin).",
+    "canSend": "Poate trimite",
+    "readOnly": "Doar citire",
+    "archiveSharesTitle": "Foldere partajate din Arhivă",
+    "calendarSharesTitle": "Calendare partajate",
+    "noShares": "Niciun share.",
+    "roleKind": {
+      "admin": "Admin",
+      "manager": "Manager",
+      "custom": "Personalizat"
+    },
+    "shareLevel": {
+      "view": "Vizualizare",
+      "edit": "Editare"
+    }
   }
 }

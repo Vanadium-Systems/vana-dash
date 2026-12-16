@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto'
 import { and, eq, isNull, sql } from 'drizzle-orm'
 import { db } from '../../shared/db/client.js'
-import { roles, userMailboxes, userTokens, users } from '../../shared/db/schema/index.js'
+import { archiveFolders, archiveFolderShares, calendarShares, roles, userMailboxes, userTokens, users } from '../../shared/db/schema/index.js'
 import { revokeUserApiTokens } from '../../shared/lib/api-tokens.js'
 import { revokeUserSessions } from '../../shared/lib/sessions.js'
 import { config } from '../../shared/config.js'
@@ -282,6 +282,79 @@ export async function getMemberMailboxes(userId: string) {
     .from(userMailboxes)
     .where(and(eq(userMailboxes.userId, userId), isNull(userMailboxes.deletedAt)))
   return { identityKeys: rows.map((r) => r.key) }
+}
+
+/** Read-only summary of what a team member can see and do: role, features, mailboxes, and shares. */
+export async function getMemberAccessSummary(memberId: string) {
+  const [member] = await db
+    .select({
+      id: users.id,
+      displayName: users.displayName,
+      email: users.email,
+      roleName: roles.name,
+      roleKind: roles.kind,
+      roleFeatures: roles.features,
+    })
+    .from(users)
+    .leftJoin(roles, eq(roles.id, users.roleId))
+    .where(and(eq(users.id, memberId), isNull(users.deletedAt)))
+
+  if (!member) throw new AccessError('USER_NOT_FOUND', 404, tr('errors.team.userNotFound'))
+
+  const features = effectiveFeatures(member.roleFeatures ?? null, member.roleKind ?? null)
+  const isAdminRole = member.roleKind === 'admin'
+  const hasEmailView = isAdminRole || features.includes('email.view')
+  const hasEmailSend = isAdminRole || (features.includes('email.view') && features.includes('email.trimitere'))
+
+  const mailboxRows = await db
+    .select({ key: userMailboxes.identityKey })
+    .from(userMailboxes)
+    .where(and(eq(userMailboxes.userId, memberId), isNull(userMailboxes.deletedAt)))
+
+  const mailboxes = mailboxRows.map((row) => ({
+    email: row.key,
+    canSend: hasEmailSend,
+    emailDisabled: !hasEmailView,
+  }))
+
+  const archiveShareRows = await db
+    .select({
+      folderId: archiveFolderShares.folderId,
+      folderName: archiveFolders.name,
+      level: archiveFolderShares.level,
+    })
+    .from(archiveFolderShares)
+    .innerJoin(archiveFolders, eq(archiveFolders.id, archiveFolderShares.folderId))
+    .where(and(eq(archiveFolderShares.userId, memberId), isNull(archiveFolderShares.deletedAt), isNull(archiveFolders.deletedAt)))
+
+  const calendarShareRows = await db
+    .select({
+      ownerId: calendarShares.ownerUserId,
+      ownerDisplayName: users.displayName,
+      ownerEmail: users.email,
+      level: calendarShares.level,
+    })
+    .from(calendarShares)
+    .innerJoin(users, eq(users.id, calendarShares.ownerUserId))
+    .where(and(eq(calendarShares.userId, memberId), isNull(calendarShares.deletedAt), isNull(users.deletedAt)))
+
+  return {
+    user: {
+      id: member.id,
+      name: member.displayName ?? member.email,
+      email: member.email,
+      roleName: member.roleName ?? null,
+      roleKind: member.roleKind ?? null,
+    },
+    features,
+    mailboxes,
+    archiveShares: archiveShareRows,
+    calendarShares: calendarShareRows.map((row) => ({
+      ownerId: row.ownerId,
+      ownerName: row.ownerDisplayName ?? row.ownerEmail,
+      level: row.level,
+    })),
+  }
 }
 
 /**

@@ -1,6 +1,6 @@
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTableFit } from '@/shared/components/ui/table'
-import { Ellipsis, Mail, MessageSquare, UserPlus } from 'lucide-react'
+import { Ellipsis, Eye, Mail, MessageSquare, UserPlus } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
@@ -18,6 +18,7 @@ import { Skeleton } from '@/shared/components/ui/skeleton'
 import { StatePill, type StateTone } from '@/shared/components/ui/state-pill'
 import { Tooltip } from '@/shared/components/ui/tooltip'
 import { ApiTokensAdminSection } from './ApiTokensAdminSection'
+import { MemberAccessDialog } from './MemberAccessDialog'
 import { useDebounced } from '@/shared/hooks/use-debounced'
 import { useMe } from '@/shared/hooks/use-me'
 import { inviteExpired, memberName, TEAM_QUERY_KEY, useTeamMembers, type TeamMember } from '@/shared/hooks/use-team'
@@ -136,6 +137,7 @@ export function TeamPage() {
   const [search, setSearch] = useState('')
   const [inviting, setInviting] = useState(false)
   const [editing, setEditing] = useState<TeamMember | null>(null)
+  const [inspecting, setInspecting] = useState<TeamMember | null>(null)
   const [deleting, setDeleting] = useState<TeamMember | null>(null)
   const [sentReset, setSentReset] = useState<{ id: string; email: string } | null>(null)
   const debouncedSearch = useDebounced(search, 200)
@@ -371,6 +373,19 @@ export function TeamPage() {
                               </Button>
                             ) : null}
                           </span>
+                          {canManage ? (
+                            <Tooltip content={t('team:access.inspectTooltip')}>
+                              <Button
+                                variant="ghost"
+                                size="icon-sm"
+                                className="mr-0.5 align-middle"
+                                onClick={() => setInspecting(member)}
+                              >
+                                <Eye className="h-4 w-4" aria-hidden="true" />
+                                <span className="sr-only">{t('team:access.inspectAction', { member: memberName(member) })}</span>
+                              </Button>
+                            </Tooltip>
+                          ) : null}
                           {canManage || (canAssignFolders && member.status === 'disabled') ? (
                             <DropdownMenu>
                               <DropdownMenuTrigger className={cn(buttonVariants({ variant: 'ghost', size: 'icon-sm' }), 'align-middle')}>
@@ -425,6 +440,7 @@ export function TeamPage() {
 
       <InviteDialog open={inviting} onOpenChange={setInviting} roleOptions={roleOptions} onInvited={refresh} />
       <EditMemberDialog member={editing} onClose={() => setEditing(null)} roleOptions={roleOptions} onSaved={refresh} />
+      <MemberAccessDialog member={inspecting} onClose={() => setInspecting(null)} />
       <AssignFoldersDialog from={assigning} members={list} onClose={() => setAssigning(null)} />
       <ConfirmDialog
         open={Boolean(deleting)}
