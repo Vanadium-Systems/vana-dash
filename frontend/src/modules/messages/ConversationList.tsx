@@ -1,5 +1,5 @@
 import { BellOff, Hash, Image, MessageSquarePlus, Paperclip } from 'lucide-react'
-import { useLayoutEffect, useRef } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { NavLink } from 'react-router-dom'
 import { Badge } from '@/shared/components/ui/badge'
 import { Button } from '@/shared/components/ui/button'
@@ -141,8 +141,25 @@ function Section({ title, children }: { title: string; children: React.ReactNode
   )
 }
 
+// A preview is decrypted once its row has been on screen; rows far down a long list wait for the scroll.
+function useSeen(): [React.RefObject<HTMLLIElement>, boolean] {
+  const ref = useRef<HTMLLIElement>(null)
+  const [seen, setSeen] = useState(typeof IntersectionObserver === 'undefined')
+  useEffect(() => {
+    const node = ref.current
+    if (seen || !node) return
+    const observer = new IntersectionObserver((entries) => {
+      if (entries.some((entry) => entry.isIntersecting)) setSeen(true)
+    })
+    observer.observe(node)
+    return () => observer.disconnect()
+  }, [seen])
+  return [ref, seen]
+}
+
 function Row({ conversation, meId, typingIds }: { conversation: ChatConversation; meId: string; typingIds: string[] }) {
   useMinuteTick()
+  const [rowRef, seen] = useSeen()
   const title = conversationTitle(conversation, meId)
   const other = conversation.kind === 'dm' ? conversation.members.find((m) => m.id !== meId) : undefined
   const unread = conversation.unreadCount > 0
@@ -153,7 +170,7 @@ function Row({ conversation, meId, typingIds }: { conversation: ChatConversation
   })
 
   return (
-    <li data-conversation-id={conversation.id}>
+    <li ref={rowRef} data-conversation-id={conversation.id}>
       <NavLink
         to={`/messages/${conversation.id}`}
         state={{ fromList: true }}
@@ -176,7 +193,7 @@ function Row({ conversation, meId, typingIds }: { conversation: ChatConversation
             {typingNames.length > 0 ? (
               <span className="min-w-0 flex-1 truncate italic">{t('messages:typing.named', { names: typingNames.join(', '), count: typingNames.length })}</span>
             ) : (
-              <Preview conversation={conversation} meId={meId} unread={unread} />
+              <Preview conversation={conversation} meId={meId} unread={unread} seen={seen} />
             )}
             {conversation.muted ? <BellOff className="h-3.5 w-3.5 shrink-0" aria-label={t('messages:list.muted')} /> : null}
             {unread ? <Badge variant="destructive">{conversation.unreadCount}</Badge> : null}
@@ -188,10 +205,10 @@ function Row({ conversation, meId, typingIds }: { conversation: ChatConversation
 }
 
 /** The last message in one line: what it carries (photo, file, object) before its text (#23). */
-function Preview({ conversation, meId, unread }: { conversation: ChatConversation; meId: string; unread: boolean }) {
+function Preview({ conversation, meId, unread, seen }: { conversation: ChatConversation; meId: string; unread: boolean; seen: boolean }) {
   const last = conversation.lastMessage
   // Decrypted here: the server only knows that there is a last message, not what it says.
-  const decrypted = useDecrypted(last ? { ...last, conversationId: conversation.id, authorUserId: last.authorId } : null)
+  const decrypted = useDecrypted(last ? { ...last, conversationId: conversation.id, authorUserId: last.authorId } : null, seen)
   if (!last) return <span className="min-w-0 flex-1 truncate">{t('messages:list.noMessagesYet')}</span>
   const Icon = last.refType ? Hash : last.attachmentKind === 'image' ? Image : last.attachmentKind === 'file' ? Paperclip : null
   const fallback = last.refType
