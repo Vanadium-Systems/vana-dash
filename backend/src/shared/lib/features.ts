@@ -695,6 +695,7 @@ const KNOWN_PREFIXES: Array<{
   except?: string
 }> = [
   { prefix: '/health', kind: 'public' },
+  { prefix: '/api/csp-report', kind: 'public' },
   { prefix: '/api/auth/login', kind: 'public' },
   { prefix: '/api/auth/locale', kind: 'public' },
   { prefix: '/api/auth/forgot-password', kind: 'public' },

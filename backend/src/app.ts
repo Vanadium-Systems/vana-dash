@@ -121,6 +121,31 @@ export async function buildServer() {
 
   app.get('/health', async () => ({ status: 'ok' }))
 
+  // CSP violation reports from the Report-Only header (Caddyfile). One short log line per report,
+  // read back before switching the header to enforcing; the page URL keeps only its path.
+  app.addContentTypeParser(['application/csp-report', 'application/reports+json'], { parseAs: 'string', bodyLimit: 16_384 }, (_req, body, done) => {
+    try {
+      done(null, JSON.parse(body as string))
+    } catch {
+      done(null, null)
+    }
+  })
+  app.post('/api/csp-report', { config: { rateLimit: { max: 30, timeWindow: '1 minute' } }, bodyLimit: 16_384 }, async (request, reply) => {
+    const body = request.body as { 'csp-report'?: Record<string, unknown> } | { body?: Record<string, unknown> }[] | null
+    const reports = Array.isArray(body) ? body.map((r) => r.body ?? {}) : body?.['csp-report'] ? [body['csp-report']] : []
+    for (const r of reports.slice(0, 10)) {
+      const page = String(r['document-uri'] ?? r.documentURL ?? '')
+      app.log.warn({
+        csp: {
+          directive: String(r['violated-directive'] ?? r.effectiveDirective ?? '').slice(0, 100),
+          blocked: String(r['blocked-uri'] ?? r.blockedURL ?? '').slice(0, 200),
+          page: page.replace(/^https?:\/\/[^/]+/, '').split('?')[0]!.slice(0, 200),
+        },
+      }, 'csp violation')
+    }
+    return reply.code(204).send()
+  })
+
   await app.register(authRoutes)
   await app.register(passwordRoutes)
   await app.register(accessRoutes)
