@@ -23,6 +23,7 @@ import * as scheduled from './scheduled-send.js'
 import { sendErrorReply } from './send-guard.js'
 import { recordEngagementEvent, updateSendStatusFromWebhook, type DeliveryStatus } from './service.js'
 import { fail } from '../../shared/lib/http-error.js'
+import { findVisibleProspectsByAddresses } from '../../shared/lib/prospect-access.js'
 import { tr } from '../../shared/lib/i18n.js'
 import { contentDisposition } from '../../shared/lib/text.js'
 import { buildMessageAttachmentsZip, ZIP_LIMIT_MB } from './attachments-zip.js'
@@ -234,7 +235,9 @@ export async function emailInboundRoutes(app: FastifyInstance) {
     async (req, reply) => {
       const result = await inboundService.getThreadWithMessages(req.me, req.params.id)
       if (!result) return fail(reply, 404, 'EMAIL_THREAD_NOT_FOUND')
-      return { success: true, data: result }
+      // Only a contact point that matches a participant ties a thread to a client; no match, no link.
+      const prospects = await findVisibleProspectsByAddresses(req.me, result.thread.participants)
+      return { success: true, data: { ...result, prospects } }
     },
   )
 

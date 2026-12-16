@@ -207,6 +207,8 @@
     }
   },
   "thread": {
+    "client": "Client:",
+    "createTask": "Creează task",
     "hideQuoted": "▾ Ascunde mesajul citat",
     "showQuoted": "▸ Arată mesajul citat",
     "loadFailed": "Nu am putut încărca thread-ul.",

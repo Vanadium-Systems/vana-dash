@@ -19,6 +19,7 @@ import {
   hasInvoiceForClientOnDate,
   listClientTemplates,
   listClients,
+  listInvoices,
   listDemoClients,
   listPendingDeletionClients,
   listPlatformTemplates,
@@ -346,6 +347,22 @@ describe('invoice templates per platform (Sprint D, Track 3; re-scope 2026-07-18
 
     expect((await listClientTemplates(mappedClient.id)).map((t) => t.name)).toEqual(['Abonament'])
     expect(await listClientTemplates(unmappedClient.id)).toEqual([])
+  })
+})
+
+describe('listInvoices', () => {
+  it('narrows to one billing client when billingClientId is given', async () => {
+    const a = await createClient({ name: 'QA List Invoices A', cif: 'RO20000091', address: 'x', country: 'RO' })
+    const b = await createClient({ name: 'QA List Invoices B', cif: 'RO20000092', address: 'x', country: 'RO' })
+    clientIds.push(a!.id, b!.id)
+    const line = [{ description: 'Linie', quantity: 1, unitPrice: 10, vatRate: 0 }]
+    const draftA = await createDraftInvoice({ billingClientId: a!.id, lines: line })
+    const draftB = await createDraftInvoice({ billingClientId: b!.id, lines: line })
+    recordIds.push(draftA.id, draftB.id)
+
+    expect((await listInvoices(a!.id)).map((row) => row.id)).toEqual([draftA.id])
+    const everything = (await listInvoices()).map((row) => row.id)
+    expect(everything).toEqual(expect.arrayContaining([draftA.id, draftB.id]))
   })
 })
 

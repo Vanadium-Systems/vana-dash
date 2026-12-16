@@ -37,6 +37,14 @@ const ALLOWED_TRANSITIONS: Record<ContractStatus, ContractStatus[]> = {
 
 const NOTICE_EVENT_HOUR = 9
 
+function partyFilter(query: Pick<z.infer<typeof RegistryQuerySchema>, 'prospectId' | 'billingClientId'>) {
+  const parts = [
+    ...(query.prospectId ? [sql`k."prospect_id" = ${query.prospectId}`] : []),
+    ...(query.billingClientId ? [sql`k."billing_client_id" = ${query.billingClientId}`] : []),
+  ]
+  return parts.length ? sql`AND (${sql.join(parts, sql` OR `)})` : sql``
+}
+
 export async function listRegistry(me: Me, query: z.infer<typeof RegistryQuerySchema>) {
   const like = query.q ? `%${escapeLike(query.q)}%` : null
   const rows = await db.execute<{
@@ -81,6 +89,7 @@ export async function listRegistry(me: Me, query: z.infer<typeof RegistryQuerySc
        ${query.status ? sql`AND k."status" IN (${sql.join(query.status.map((s) => sql`${s}`), sql`, `)})` : sql``}
        ${query.category ? sql`AND k."category" = ${query.category}` : sql``}
        ${query.kind ? sql`AND k."counterparty_kind" = ${query.kind}` : sql``}
+       ${partyFilter(query)}
      ORDER BY k."number" DESC NULLS LAST, k."created_at" DESC
      LIMIT ${query.pageSize} OFFSET ${(query.page - 1) * query.pageSize}
   `)

@@ -196,6 +196,8 @@
     }
   },
   "thread": {
+    "client": "Client:",
+    "createTask": "Create task",
     "hideQuoted": "▾ Hide the quoted message",
     "showQuoted": "▸ Show the quoted message",
     "loadFailed": "The thread could not be loaded.",

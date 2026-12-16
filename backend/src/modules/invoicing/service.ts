@@ -389,7 +389,7 @@ export async function hasInvoiceForClientOnDate(billingClientId: string, dateIso
   return Boolean(row)
 }
 
-export async function listInvoices() {
+export async function listInvoices(billingClientId?: string) {
   return db
     .select(invoiceColumns)
     .from(financialRecords)
@@ -399,6 +399,7 @@ export async function listInvoices() {
         eq(financialRecords.direction, 'out'),
         eq(financialRecords.source, 'generated'),
         ne(financialRecords.type, 'proforma'),
+        billingClientId ? eq(financialRecords.billingClientId, billingClientId) : undefined,
       ),
     )
     .orderBy(desc(financialRecords.createdAt))

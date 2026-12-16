@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Archive, ArrowLeft, ChevronDown, ChevronLeft, ChevronRight, Download, FileText, Forward, Image as ImageIcon, MessageSquareShare, MoreHorizontal, Paperclip, Receipt, Reply, ReplyAll, ShieldAlert, Star, Trash2 } from 'lucide-react'
+import { Archive, ArrowLeft, ChevronDown, ChevronLeft, ChevronRight, Download, FileText, Forward, Image as ImageIcon, ListPlus, MessageSquareShare, MoreHorizontal, Paperclip, Receipt, Reply, ReplyAll, ShieldAlert, Star, Trash2 } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
 import { FileViewer, type ViewerFile } from '@/shared/components/FileViewer'
 import { useShareToMessages } from '@/shared/components/ShareToMessagesDialog'
@@ -28,6 +29,9 @@ import { ImportEmailInvoiceDialog, type ImportEmailInvoiceTarget } from './Impor
 import { SnoozeMenu } from './SnoozeMenu'
 import { Avatar, senderName, type MoveFolder } from './ThreadRow'
 import { errorCode, toastError } from '@/shared/lib/errors'
+import { linkFor } from '@/shared/lib/entity-links'
+import { ScheduleDialog } from '@/modules/clients/sheet/ScheduleDialog'
+import { useSheet } from '@/modules/clients/sheet/use-sheet'
 
 const COLLAPSED_RUN_LIMIT = 4
 
@@ -138,12 +142,14 @@ export function ThreadView({
   const [detailsFor, setDetailsFor] = useState<string | null>(null)
   const [reply, setReply] = useState<ComposeInit | null>(null)
   const [viewerIndex, setViewerIndex] = useState<number | null>(null)
+  const [taskOpen, setTaskOpen] = useState(false)
 
   useEffect(() => {
     setExpandedIds(new Set())
     setRevealedIds(new Set())
     setReply(null)
     setDetailsFor(null)
+    setTaskOpen(false)
   }, [threadId])
 
   // A selection inside the message bodies can be shared to Messages as a quote (MS7).
@@ -161,7 +167,7 @@ export function ThreadView({
 
   const detail = useQuery({
     queryKey: ['email', 'threads', threadId],
-    queryFn: () => api.get<{ thread: EmailThread; messages: EmailMessage[] }>(`/api/email/threads/${threadId}`),
+    queryFn: () => api.get<{ thread: EmailThread; messages: EmailMessage[]; prospects: { id: string; name: string }[] }>(`/api/email/threads/${threadId}`),
     retry: (count, err) => !(err instanceof ApiError && err.status === 404) && count < 2,
   })
   const senderOptions = useQuery({
@@ -246,6 +252,10 @@ export function ThreadView({
   const startForward = (message: EmailMessage) =>
     openCompose({ kind: 'forward', messageId: message.id, threadId, subject: message.subject, fromAddress: message.toAddress })
 
+  // The client link and the task need a match on a participant's address; with none, or several, nothing is guessed.
+  const linkedProspects = detail.data?.prospects ?? []
+  const taskProspect = linkedProspects.length === 1 ? linkedProspects[0]! : null
+  const taskSheet = useSheet(taskProspect?.id ?? '', Boolean(taskProspect) && can('clienti.prospectare'))
   const canSend = can('email.trimitere')
   const canImportInvoice = can('facturi.emitere')
   const [importTarget, setImportTarget] = useState<ImportEmailInvoiceTarget | null>(null)
@@ -293,6 +303,11 @@ export function ThreadView({
 
   const actions = (
     <>
+      {taskSheet.data?.canEdit ? (
+        <DropdownMenuItem onClick={() => setTaskOpen(true)}>
+          <ListPlus className="h-4 w-4" /> {t('email:thread.createTask')}
+        </DropdownMenuItem>
+      ) : null}
       {canShare ? (
         <DropdownMenuItem onClick={() => share({ type: 'email_thread', id: thread.id, title: thread.subject || t('email:labels.noSubject') })}>
           <MessageSquareShare className="h-4 w-4" /> {t('messages:share.action')}
@@ -360,6 +375,19 @@ export function ThreadView({
       </div>
 
       <h2 className="px-1 pb-3 text-lg font-semibold [overflow-wrap:anywhere]">{thread.subject || t('email:labels.noSubject')}</h2>
+      {linkedProspects.length > 0 ? (
+        <p className="px-1 pb-3 text-sm text-muted-foreground">
+          {t('email:thread.client')}{' '}
+          {linkedProspects.map((prospect, index) => (
+            <span key={prospect.id}>
+              {index > 0 ? ', ' : null}
+              <Link to={linkFor('prospect', prospect.id)} className="text-foreground underline-offset-2 hover:underline">
+                {prospect.name}
+              </Link>
+            </span>
+          ))}
+        </p>
+      ) : null}
 
       {canSend && lastInbound ? (
         reply && !phone ? (
@@ -572,6 +600,16 @@ export function ThreadView({
           if (!open) setImportTarget(null)
         }}
       />
+      {taskOpen && taskSheet.data ? (
+        <ScheduleDialog
+          sheet={taskSheet.data}
+          open
+          onOpenChange={setTaskOpen}
+          defaultKind="task"
+          initialTitle={thread.subject || t('email:labels.noSubject')}
+          initialDescription={`${window.location.origin}${linkFor('email_thread', thread.id)}`}
+        />
+      ) : null}
       {shareDialog}
     </div>
   )

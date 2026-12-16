@@ -110,6 +110,8 @@ export const StornoCreateSchema = z
 
 export const SequenceKeyQuerySchema = z.object({ key: z.enum(['invoice', 'proforma']).default('invoice') })
 
+export const InvoiceListQuerySchema = z.object({ billingClientId: z.string().uuid().optional() })
+
 export const ProformaListQuerySchema = z.object({
   status: z.enum(['open', 'invoiced', 'cancelled', 'draft']).optional(),
   page: z.coerce.number().int().min(1).default(1),
