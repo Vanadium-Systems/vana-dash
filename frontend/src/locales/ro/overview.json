@@ -180,6 +180,20 @@
     "toCollect": "Facturat minus încasat în {{monthName}}: ce mai au clienții de plătit din luna asta.",
     "mrr": "Abonamentele active ale clienților, aduse la echivalentul lunar (cele anuale împărțite la 12)."
   },
+  "dayList": {
+    "title": "Ce am de făcut azi",
+    "empty": "Nimic programat pentru azi.",
+    "loadFailed": "Nu am putut încărca lista.",
+    "kind": {
+      "invoice_due": "Scadență factură",
+      "task": "Task",
+      "event": "Eveniment",
+      "email_unanswered": "Email fără răspuns",
+      "booking": "Programare",
+      "alert": "Alertă",
+      "contract_to_sign": "Contract de semnat"
+    }
+  },
   "next": {
     "label": "Următorul pas",
     "open": "Deschide"

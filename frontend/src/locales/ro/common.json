@@ -197,7 +197,8 @@
     "pages": "Pagini",
     "searchFailed": "Nu am putut căuta. Încearcă din nou.",
     "nothingFor": "Nimic pentru „{{term}}”.",
-    "thisPage": "Pe pagina asta"
+    "thisPage": "Pe pagina asta",
+    "tasks": "Task-urile mele de azi"
   },
   "shortcuts": {
     "title": "Scurtături de tastatură",

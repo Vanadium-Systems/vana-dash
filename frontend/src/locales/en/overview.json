@@ -175,6 +175,20 @@
     "toCollect": "Invoiced minus collected in {{monthName}}: what clients still owe from this month.",
     "mrr": "Active client subscriptions as a monthly equivalent (yearly ones divided by 12)."
   },
+  "dayList": {
+    "title": "What I need to do today",
+    "empty": "Nothing scheduled for today.",
+    "loadFailed": "Could not load the list.",
+    "kind": {
+      "invoice_due": "Invoice due",
+      "task": "Task",
+      "event": "Event",
+      "email_unanswered": "Unanswered email",
+      "booking": "Booking",
+      "alert": "Alert",
+      "contract_to_sign": "Contract to sign"
+    }
+  },
   "next": {
     "label": "Next step",
     "open": "Open"

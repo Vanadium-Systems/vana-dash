@@ -197,7 +197,8 @@
     "pages": "Pages",
     "searchFailed": "The search did not work. Try again.",
     "nothingFor": "Nothing for “{{term}}”.",
-    "thisPage": "On this page"
+    "thisPage": "On this page",
+    "tasks": "My tasks for today"
   },
   "shortcuts": {
     "title": "Keyboard shortcuts",

@@ -7,6 +7,7 @@ import { HomeFigures } from './HomeFigures'
 import { HomeGrid } from './HomeGrid'
 import { HomeWindow } from './HomeWindow'
 import { NextStepCard, type NextStep } from './NextStepCard'
+import { TodayCard } from './TodayCard'
 import { daysUntil, useDeadlines, type Deadline } from './use-deadlines'
 import { usePaymentArrival } from './payment-arrival'
 import { useTodoItems } from './widgets/core-widgets'
@@ -61,7 +62,10 @@ export function OverviewPage() {
       <HomeWindow signals={signals} firstTo={step?.to ?? (todo.items.length > 0 ? '/alerts' : null)} />
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start">
         <HomeFigures />
-        <NextStepCard step={step} />
+        <div className="flex min-w-0 flex-col gap-6">
+          <NextStepCard step={step} />
+          <TodayCard />
+        </div>
       </div>
       <HomeGrid />
     </div>

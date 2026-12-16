@@ -99,6 +99,43 @@ function items() {
   return [...document.querySelectorAll('[role="option"]')].map((el) => el.textContent)
 }
 
+describe('CommandPalette: task-urile mele', () => {
+  const taskPage = {
+    success: true,
+    data: { rows: [{ id: 't1', prospectId: 'p1', title: 'Sună pentru ofertă', prospectName: 'Acme SRL' }], total: 1, page: 1, pageSize: 5 },
+  }
+
+  it('rol non-admin cu clienti.view: task-ul de azi apare și duce la client', async () => {
+    session.user.role = { id: 'r2', name: 'Sales', kind: 'custom' }
+    session.isPlatformAdmin = false
+    session.features = ['clienti.view']
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => taskPage })
+    vi.stubGlobal('fetch', fetchMock)
+    render()
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 50))
+    })
+    expect(fetchMock).toHaveBeenCalledWith(expect.stringContaining('/api/prospects/tasks?tab=today&scope=mine'), expect.anything())
+    const item = [...document.querySelectorAll('[role="option"]')].find((el) => el.textContent?.includes('Sună pentru ofertă'))
+    expect(item).toBeDefined()
+    act(() => item?.dispatchEvent(new MouseEvent('click', { bubbles: true })))
+    expect(currentPath).toBe('/clients/p1')
+  })
+
+  it('rol non-admin fără clienti.view: nu cere și nu arată task-uri', async () => {
+    session.user.role = { id: 'r2', name: 'Sales', kind: 'custom' }
+    session.isPlatformAdmin = false
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => taskPage })
+    vi.stubGlobal('fetch', fetchMock)
+    render()
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 50))
+    })
+    expect(fetchMock).not.toHaveBeenCalledWith(expect.stringContaining('/api/prospects/tasks'), expect.anything())
+    expect(items().join('|')).not.toContain('Sună pentru ofertă')
+  })
+})
+
 describe('CommandPalette', () => {
   it('tastare + Enter navighează la pagină, fără diacritice în căutare', () => {
     render()

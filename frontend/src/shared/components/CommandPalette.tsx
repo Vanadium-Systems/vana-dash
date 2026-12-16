@@ -1,8 +1,9 @@
 import { useQuery } from '@tanstack/react-query'
-import { BarChart3, CalendarOff, CalendarPlus, FilePlus2, Gift, LineChart, Mail, Rocket, Search, StickyNote } from 'lucide-react'
+import { BarChart3, CalendarOff, CalendarPlus, CircleCheck, FilePlus2, Gift, LineChart, Mail, Rocket, Search, StickyNote } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
+import type { TaskPage } from '@/modules/clients/tasks/types'
 import { Highlight } from '@/shared/components/Highlight'
 import { useDebounced } from '@/shared/hooks/use-debounced'
 import { useMe } from '@/shared/hooks/use-me'
@@ -95,6 +96,15 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
     staleTime: 30_000,
   })
 
+  // The person's own tasks due today, so Ctrl K can jump to the client of the next call.
+  const canTasks = can('clienti.view')
+  const tasks = useQuery({
+    queryKey: ['prospects', 'task-page', 'palette'],
+    queryFn: () => api.get<TaskPage>('/api/prospects/tasks?tab=today&scope=mine&pageSize=5'),
+    enabled: open && canTasks,
+    staleTime: 30_000,
+  })
+
   const close = () => {
     onOpenChange(false)
     setSearch('')
@@ -168,6 +178,21 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
         })
       }
 
+      for (const task of canTasks ? (tasks.data?.rows ?? []) : []) {
+        pushIfMatches(task.title, [task.prospectName], {
+          key: `task:${task.id}`,
+          group: t('common:palette.tasks'),
+          onSelect: () => go(`/clients/${task.prospectId}`),
+          content: (
+            <>
+              <CircleCheck className="h-4 w-4" aria-hidden="true" />
+              <span className="min-w-0 flex-1 truncate">{task.title}</span>
+              <span className="max-w-[45%] shrink-0 truncate text-xs text-muted-foreground">{task.prospectName}</span>
+            </>
+          ),
+        })
+      }
+
       for (const item of pages) {
         pushIfMatches(item.label, item.keywords, {
           key: `page:${item.to}`,
@@ -220,7 +245,7 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
     }
 
     return list
-  }, [pageActions, searching, waiting, actions, pages, subPages, groups, term])
+  }, [pageActions, searching, waiting, actions, pages, subPages, groups, term, canTasks, tasks.data])
 
   const clampedIndex = entries.length > 0 ? Math.min(activeIndex, entries.length - 1) : 0
 
