@@ -4,7 +4,8 @@ import { useChatStream } from '@/shared/components/chat/ChatStreamProvider'
 import { api } from '@/shared/lib/api'
 import { t } from '@/shared/lib/i18n'
 import type { ChatAttachment, ChatConversation, ChatMessage, ChatReaction, ChatReceipt, ChatReplyPreview, RefType } from '@/shared/lib/types'
-import type { AttachmentKey } from './crypto/engine'
+import type { AttachmentKey, MessageContent } from './crypto/engine'
+import { mentionedUserIds } from './mentions'
 import { decryptNow, rememberSent, seedPlainCache, useE2E } from './crypto/E2EProvider'
 import { listOutboxItems, putOutboxItem, removeOutboxItem } from './outbox-store'
 import { PAGE_SIZE, threadQueryOptions, type ThreadPage } from './thread-query'
@@ -46,6 +47,8 @@ export interface SendInput {
   attachments: OutgoingAttachment[]
   replyTo?: ChatReplyPreview | null
   refs?: RefInput[]
+  /** userIds @mentioned in `body`; travel inside the encrypted content. */
+  mentions?: string[]
 }
 
 interface DetachedWindow {
@@ -279,12 +282,14 @@ export function useThreadMessages(conversationId: string | undefined) {
       }
       try {
         // A message with only shared objects has nothing to encrypt; the objects are references.
+        const content: MessageContent = {
+          body: input.body,
+          attachments: input.attachments.map((a) => a.key),
+          ...(input.mentions?.length ? { mentions: input.mentions } : {}),
+        }
         const hasContent = input.body !== '' || input.attachments.length > 0
         if (hasContent && engine?.currentStatus !== 'ready') throw new Error(t('messages:e2e.notReady'))
-        const encrypted = hasContent
-          ? await engine!.encrypt(conversationId, await members(), { body: input.body, attachments: input.attachments.map((a) => a.key) })
-          : undefined
-        const content = { body: input.body, attachments: input.attachments.map((a) => a.key) }
+        const encrypted = hasContent ? await engine!.encrypt(conversationId, await members(), content) : undefined
         // The stream can bring the saved row before the POST answers: it must already read as sent.
         if (encrypted) rememberSent(encrypted, content)
         const saved = await api.post<ChatMessage>(base, { ...payload, encrypted })
@@ -418,10 +423,16 @@ export function useThreadMessages(conversationId: string | undefined) {
       if (!message || !conversationId || engine?.currentStatus !== 'ready') throw new Error(t('messages:e2e.notReady'))
       // The files stay: their keys go into the new ciphertext along with the new text.
       const before = await decryptNow(engine, message)
-      const members =
-        queryClient.getQueryData<ChatConversation[]>(['chat', 'conversations'])?.find((c) => c.id === conversationId)?.members.map((m) => m.id) ??
-        [message.authorUserId]
-      const content = { body, attachments: before?.attachments ?? [] }
+      const conversationMembers = queryClient.getQueryData<ChatConversation[]>(['chat', 'conversations'])?.find((c) => c.id === conversationId)?.members
+      const members = conversationMembers?.map((m) => m.id) ?? [message.authorUserId]
+      // A mention removed from the text goes out of the list; a forwarded message stays forwarded.
+      const mentions = mentionedUserIds(body, (conversationMembers ?? []).map((m) => ({ id: m.id, name: m.displayName ?? m.email })))
+      const content: MessageContent = {
+        body,
+        attachments: before?.attachments ?? [],
+        ...(mentions.length > 0 ? { mentions } : {}),
+        ...(before?.forwarded ? { forwarded: true as const } : {}),
+      }
       const encrypted = await engine.encrypt(conversationId, members, content)
       rememberSent(encrypted, content)
       const saved = await api.patch<ChatMessage>(`/api/chat/messages/${messageId}`, { encrypted })

@@ -28,7 +28,15 @@
     "noMessagesYet": "No message yet",
     "muted": "Notifications are off",
     "photo": "Photo",
-    "youPrefix": "You:"
+    "youPrefix": "You:",
+    "searchLabel": "Search all messages",
+    "searchPlaceholder": "Search messages",
+    "searchClear": "Clear search",
+    "searchNoResults": "No message contains the text",
+    "searchHint": "Searches only messages already opened on this device.",
+    "searchCapped": "First {{count}} results. Narrow the search to find the message.",
+    "searchHits_one": "{{count}} message",
+    "searchHits_other": "{{count}} messages"
   },
   "presence": {
     "activeNow": "Active now",
@@ -75,7 +83,8 @@
     "jumpToLatestCount_other": "Go down, {{count}} new messages",
     "newCount_one": "{{count}} new message",
     "newCount_other": "{{count}} new messages",
-    "newer": "Newer messages"
+    "newer": "Newer messages",
+    "forwarded": "Forwarded"
   },
   "actions": {
     "reply": "Reply",
@@ -87,7 +96,8 @@
     "reactions": "Reactions",
     "reactWith": "React with {{emoji}}",
     "reactionSummary_one": "{{emoji}} from {{names}}",
-    "reactionSummary_other": "{{emoji}} from {{count}} people: {{names}}"
+    "reactionSummary_other": "{{emoji}} from {{count}} people: {{names}}",
+    "forward": "Forward"
   },
   "reply": {
     "to": "Replying to {{name}}",
@@ -270,5 +280,17 @@
     "pause": "Pause",
     "seek": "Position in the voice note",
     "speed": "Playback speed {{rate}}×, change"
+  },
+  "forward": {
+    "title": "Forward to",
+    "done": "Forwarded to {{name}}",
+    "nothing": "The message has no text or files to forward",
+    "noConversations": "No conversation to forward to.",
+    "skippedFiles_one": "{{count}} old unencrypted file was not forwarded.",
+    "skippedFiles_other": "{{count}} old unencrypted files were not forwarded."
+  },
+  "mentions": {
+    "suggestions": "Conversation members",
+    "you": "Mentioned you"
   }
 }

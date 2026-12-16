@@ -1,4 +1,4 @@
-import { Check, CheckCheck, ChevronDown, Clock, Copy, Info, Loader2, Paperclip, Pencil, Play, Reply, RotateCw, Trash2 } from 'lucide-react'
+import { Check, CheckCheck, ChevronDown, Clock, Copy, Forward, Info, Loader2, Paperclip, Pencil, Play, Reply, RotateCw, Trash2 } from 'lucide-react'
 import { forwardRef, useRef, useState, type ReactNode } from 'react'
 import { RefCard } from '@/shared/components/entity-cards/RefCard'
 import { FileTypeIcon } from '@/shared/components/FileTypeIcon'
@@ -21,6 +21,7 @@ import { useDecrypted, type Decrypted, type ResolvedAttachment } from './crypto/
 import { saveDecrypted } from './crypto/files'
 import { useAttachmentUrl } from './crypto/useAttachmentUrl'
 import { isEmojiOnly } from './emoji/emoji-only'
+import { splitMentions, type MentionTarget } from './mentions'
 import { VoicePlayer } from './voice/VoicePlayer'
 import { toastError } from '@/shared/lib/errors'
 
@@ -55,6 +56,9 @@ export interface ThreadRow {
   reactions: ChatReaction[]
   refs: ChatMessageRef[]
   callKey?: string
+  /** userIds @mentioned in the text, and whether it was forwarded from another conversation. */
+  mentions?: string[]
+  forwarded?: boolean
   createdAt: string
   editedAt: string | null
   deletedAt: string | null
@@ -66,6 +70,7 @@ export interface BubbleActions {
   onReply: () => void
   onReact: (emoji: string) => void
   onCopy: () => void
+  onForward: () => void
   onEditStart: () => void
   onEditSave: (body: string) => void
   onEditCancel: () => void
@@ -93,9 +98,11 @@ export const MessageBubble = forwardRef<
     focused: boolean
     highlighted: boolean
     nameOf: (userId: string) => string
+    /** Members as their name is typed after "@"; with `message.mentions`, what shows as a mention. */
+    mentionTargets?: MentionTarget[]
     actions: BubbleActions
   }
->(function MessageBubble({ message, own, meId, startsSeries, showAuthor, authorOnline, receipt, editing, focused, highlighted, nameOf, actions }, ref) {
+>(function MessageBubble({ message, own, meId, startsSeries, showAuthor, authorOnline, receipt, editing, focused, highlighted, nameOf, mentionTargets, actions }, ref) {
   const [sheetOpen, setSheetOpen] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
   const contextMenu = useContextMenu()
@@ -132,6 +139,9 @@ export const MessageBubble = forwardRef<
   // The arrow then sits in the photo's corner, over a shade, not on a patch of the bubble's colour.
   const startsWithImage = !message.replyTo && attachments[0] !== undefined && IMAGE_TYPES.includes(attachments[0].contentType)
 
+  const mentionsMe = !own && Boolean(message.mentions?.includes(meId))
+  const canForward = Boolean(message.body) || attachments.length > 0
+
   const menuItems = (
     <>
       <DropdownMenuItem onClick={actions.onReply}>
@@ -144,6 +154,12 @@ export const MessageBubble = forwardRef<
           <Copy className="h-4 w-4" aria-hidden="true" />
           {t('messages:actions.copy')}
           <MenuShortcut>C</MenuShortcut>
+        </DropdownMenuItem>
+      ) : null}
+      {canForward ? (
+        <DropdownMenuItem onClick={actions.onForward}>
+          <Forward className="h-4 w-4" aria-hidden="true" />
+          {t('messages:actions.forward')}
         </DropdownMenuItem>
       ) : null}
       {own ? (
@@ -283,8 +299,16 @@ export const MessageBubble = forwardRef<
               photoOnly && 'p-1',
               !emojiOnly && startsSeries && (own ? 'rounded-tr-sm' : 'rounded-tl-sm'),
               focused && 'ring-2 ring-ring',
+              mentionsMe && !focused && 'ring-1 ring-primary/50',
             )}
           >
+            {message.forwarded ? (
+              <p className="mb-0.5 flex items-center gap-1 text-xs italic text-muted-foreground">
+                <Forward className="h-3 w-3" aria-hidden="true" />
+                {t('messages:thread.forwarded')}
+              </p>
+            ) : null}
+            {mentionsMe ? <p className="mb-0.5 text-xs font-medium text-primary">{t('messages:mentions.you')}</p> : null}
             {message.replyTo ? (
               <QuoteBlock reply={message.replyTo} conversationId={message.conversationId} onJump={actions.onJumpToQuote} />
             ) : null}
@@ -324,7 +348,7 @@ export const MessageBubble = forwardRef<
             {message.e2e && message.e2e !== 'ready' ? <Undecrypted state={message.e2e} /> : null}
             {message.body ? (
               <div className={cn('whitespace-pre-wrap break-words', emojiOnly ? 'text-4xl leading-tight' : 'text-sm')}>
-                {emojiOnly ? message.body : linkify(message.body, LINK_CLASS)}
+                {emojiOnly ? message.body : renderBody(message.body, message.mentions, mentionTargets, meId)}
                 {emojiOnly ? null : meta}
               </div>
             ) : null}
@@ -373,6 +397,7 @@ export const MessageBubble = forwardRef<
         />
         <SheetItem icon={Reply} label={t('messages:actions.reply')} onClick={() => (setSheetOpen(false), actions.onReply())} />
         {message.body ? <SheetItem icon={Copy} label={t('messages:actions.copy')} onClick={() => (setSheetOpen(false), actions.onCopy())} /> : null}
+        {canForward ? <SheetItem icon={Forward} label={t('messages:actions.forward')} onClick={() => (setSheetOpen(false), actions.onForward())} /> : null}
         {own && message.body ? <SheetItem icon={Pencil} label={t('common:actions.edit')} onClick={() => (setSheetOpen(false), actions.onEditStart())} /> : null}
         {own && !message.pending ? <SheetItem icon={Info} label={t('messages:info.open')} onClick={() => (setSheetOpen(false), actions.onInfo())} /> : null}
         {own ? <SheetItem icon={Trash2} label={t('common:actions.delete')} destructive onClick={() => (setSheetOpen(false), actions.onDelete())} /> : null}
@@ -380,6 +405,21 @@ export const MessageBubble = forwardRef<
     </div>
   )
 })
+
+/** The text with links, and the people it mentions marked (yours stronger, so it is not only a colour). */
+function renderBody(body: string, mentions: string[] | undefined, targets: MentionTarget[] | undefined, meId: string): ReactNode {
+  const mentioned = (targets ?? []).filter((target) => mentions?.includes(target.id))
+  if (mentioned.length === 0) return linkify(body, LINK_CLASS)
+  return splitMentions(body, mentioned).map((part, index) =>
+    part.userId ? (
+      <span key={index} className={cn('rounded-sm px-0.5 font-medium text-primary', part.userId === meId && 'bg-primary/15')}>
+        {part.text}
+      </span>
+    ) : (
+      <span key={index}>{linkify(part.text, LINK_CLASS)}</span>
+    ),
+  )
+}
 
 function SheetItem({ icon: Icon, label, onClick, destructive }: { icon: typeof Reply; label: string; onClick: () => void; destructive?: boolean }) {
   return (

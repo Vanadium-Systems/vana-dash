@@ -17,6 +17,7 @@ import { motionLevel } from '@/shared/lib/motion'
 import type { ChatConversation, ChatMessage, ChatMessageRef, ChatReceipt, ChatReplyPreview } from '@/shared/lib/types'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { Composer, type ComposerHandle } from './Composer'
+import { ForwardDialog } from './ForwardDialog'
 import { ChatAvatar } from './ChatAvatar'
 import { ConversationPanel } from './ConversationPanel'
 import { conversationTitle, presenceLabel } from './ConversationList'
@@ -66,6 +67,7 @@ export function ThreadView({ conversation, meId, onBack, drafts }: { conversatio
   const [replyTo, setReplyTo] = useState<ChatReplyPreview | null>(null)
   const [editingId, setEditingId] = useState<string | null>(null)
   const [infoFor, setInfoFor] = useState<string | null>(null)
+  const [forwarding, setForwarding] = useState<ThreadRow | null>(null)
   const [focusedId, setFocusedId] = useState<string | null>(null)
   const [highlightId, setHighlightId] = useState<string | null>(null)
   const [hiddenIds, setHiddenIds] = useState<Set<string>>(new Set())
@@ -94,6 +96,7 @@ export function ThreadView({ conversation, meId, onBack, drafts }: { conversatio
         body: message.body,
         attachments: message.attachments,
         replyTo: message.replyTo,
+        mentions: message.input.mentions,
         reactions: [],
         refs: (message.input.refs ?? []).map((ref) => ({
           id: `${message.clientId}-${ref.type}-${ref.id}`,
@@ -115,6 +118,7 @@ export function ThreadView({ conversation, meId, onBack, drafts }: { conversatio
   // Text and file names as this device decrypted them; everything below reads `body` as before.
   const rows: ThreadRow[] = useDecryptedRows(rawRows)
   const memberIds = useMemo(() => conversation.members.map((m) => m.id), [conversation.members])
+  const mentionTargets = useMemo(() => conversation.members.map((m) => ({ id: m.id, name: m.displayName ?? m.email })), [conversation.members])
   useLegacyReencryption(conversation.id, memberIds, thread.messages, meId)
 
   // The "New" line: before the first message from someone else after the watermark of the opening.
@@ -232,6 +236,14 @@ export function ThreadView({ conversation, meId, onBack, drafts }: { conversatio
     },
     [reveal, thread],
   )
+
+  // Arriving from the search across conversations: `?m=<messageId>` opens the thread at that message.
+  const [jumpTarget, setJumpTarget] = useUrlState('m')
+  useEffect(() => {
+    if (!jumpTarget || thread.isPending) return
+    setJumpTarget('')
+    void jump({ messageId: jumpTarget })
+  }, [jumpTarget, thread.isPending, jump, setJumpTarget])
 
   const goToLatest = () => {
     if (thread.detached) thread.returnToLatest()
@@ -576,10 +588,12 @@ export function ThreadView({ conversation, meId, onBack, drafts }: { conversatio
                           focused={focusedId !== null && focusedId === row.id}
                           highlighted={highlightId !== null && highlightId === row.id}
                           nameOf={memberName}
+                          mentionTargets={mentionTargets}
                           actions={{
                             onReply: () => startReply(row),
                             onReact: (emoji) => react(row, emoji),
                             onCopy: () => copy(row),
+                            onForward: () => setForwarding(row),
                             onEditStart: () => row.id && setEditingId(row.id),
                             onInfo: () => setInfoFor(row.createdAt),
                             onEditSave: (body) => {
@@ -624,6 +638,7 @@ export function ThreadView({ conversation, meId, onBack, drafts }: { conversatio
         conversationId={conversation.id}
         draftKey={`${meId}:${conversation.id}`}
         drafts={drafts}
+        mentionable={conversation.kind === 'group' ? mentionTargets.filter((target) => target.id !== meId) : undefined}
         replyTo={replyTo}
         onCancelReply={() => setReplyTo(null)}
         onArrowUpEmpty={() => {
@@ -639,6 +654,7 @@ export function ThreadView({ conversation, meId, onBack, drafts }: { conversatio
       {infoFor ? (
         <MessageInfoDialog createdAt={infoFor} members={conversation.members} receipts={thread.receipts} meId={meId} onClose={() => setInfoFor(null)} />
       ) : null}
+      {forwarding ? <ForwardDialog message={forwarding} meId={meId} onClose={() => setForwarding(null)} /> : null}
       {viewing ? <AttachmentViewer attachment={viewing} onClose={() => setViewing(null)} /> : null}
 
       <ConversationPanel

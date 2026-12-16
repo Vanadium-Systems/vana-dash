@@ -114,6 +114,9 @@ export interface MessageContent {
   body: string
   attachments: AttachmentKey[]
   call?: { key: string; kind: 'audio' | 'video' }
+  /** Members @mentioned in the text; inside the ciphertext, so the server never sees them. */
+  mentions?: string[]
+  forwarded?: true
 }
 
 export interface EncryptedContent {
@@ -174,6 +177,19 @@ export interface PlainRecord {
   body: string
   attachments: AttachmentKey[]
   call?: { key: string; kind: 'audio' | 'video' }
+  mentions?: string[]
+  forwarded?: true
+}
+
+/** What a record keeps beyond its ids: the message content as the UI reads it. */
+export function plainContent(record: PlainRecord): MessageContent {
+  return {
+    body: record.body,
+    attachments: record.attachments,
+    ...(record.call ? { call: record.call } : {}),
+    ...(record.mentions?.length ? { mentions: record.mentions } : {}),
+    ...(record.forwarded ? { forwarded: true as const } : {}),
+  }
 }
 
 // Olm payloads, inside the encrypted channel between two devices.
@@ -796,10 +812,10 @@ export class E2EEngine {
     // Keyed by the ciphertext's end too: an edit is a new ciphertext under the same id.
     const cacheKey = `${message.id}:${unpadded(message.encrypted.ciphertext).slice(-24)}`
     const cached = await this.store.get<PlainRecord>('plain', cacheKey)
-    if (cached) return { status: 'ok', content: { body: cached.body, attachments: cached.attachments, ...(cached.call ? { call: cached.call } : {}) } }
+    if (cached) return { status: 'ok', content: plainContent(cached) }
     return this.serial(async () => {
       const again = await this.store.get<PlainRecord>('plain', cacheKey)
-      if (again) return { status: 'ok', content: { body: again.body, attachments: again.attachments, ...(again.call ? { call: again.call } : {}) } }
+      if (again) return { status: 'ok', content: plainContent(again) }
       const packed = unpackCiphertext(message.encrypted.ciphertext)
       if (!packed) return { status: 'invalid' }
       const record = await this.store.get<InboundRecord>('inbound', packed.sessionId)
@@ -822,6 +838,8 @@ export class E2EEngine {
           body: String(parsed.body ?? ''),
           attachments: parsed.attachments ?? [],
           ...(parsed.call ? { call: parsed.call } : {}),
+          ...(Array.isArray(parsed.mentions) && parsed.mentions.length > 0 ? { mentions: parsed.mentions.filter((id) => typeof id === 'string') } : {}),
+          ...(parsed.forwarded === true ? { forwarded: true as const } : {}),
         }
         await this.store.put('plain', cacheKey, {
           messageId: message.id,
@@ -904,6 +922,11 @@ export class E2EEngine {
       originalUserId: record.senderUserId,
       originalDeviceId: record.senderDeviceId,
     }))
+  }
+
+  /** Everything this device has decrypted: the search across conversations. */
+  async decryptedAll(): Promise<PlainRecord[]> {
+    return this.store.values<PlainRecord>('plain')
   }
 
   /** What this device has decrypted in the conversation: the local search (no server search with E2E). */

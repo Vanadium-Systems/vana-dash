@@ -6,7 +6,7 @@ import { api } from '@/shared/lib/api'
 import type { ChatAttachment, ChatConversation, ChatEncrypted } from '@/shared/lib/types'
 import { threadQueryOptions, type ThreadPage } from '../thread-query'
 import { keysApi } from './client'
-import { E2EEngine, type AttachmentKey, type EngineStatus, type MessageContent, type PlainRecord } from './engine'
+import { E2EEngine, plainContent, type AttachmentKey, type EngineStatus, type MessageContent, type PlainRecord } from './engine'
 import { hasEd25519, isSupported, unpadded } from './primitives'
 import { createPool, mapPool } from './pool'
 import { openCryptoStore, type CryptoStore } from './store'
@@ -56,9 +56,7 @@ function fromMemory(message: { id?: string; encrypted?: ChatEncrypted | null }):
   return kept ?? sentMemory.get(ciphertextTail(message.encrypted.ciphertext))
 }
 
-function contentOf(record: PlainRecord): MessageContent {
-  return { body: record.body, attachments: record.attachments, ...(record.call ? { call: record.call } : {}) }
-}
+const contentOf = plainContent
 
 async function loadMemory(store: CryptoStore): Promise<void> {
   plainMemory.clear()
@@ -325,6 +323,8 @@ export function useDecryptedRows<T extends RowLike>(rows: T[]): (T & { e2e: Decr
         return key ? { ...attachment, filename: key.name, contentType: key.type, sizeBytes: key.size, key } : attachment
       }),
       callKey: data.call?.key,
+      mentions: data.mentions,
+      forwarded: data.forwarded,
       e2e: 'ready' as const,
     }
   })

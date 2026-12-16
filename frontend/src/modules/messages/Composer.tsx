@@ -21,7 +21,9 @@ import { parseDashLink } from '@/shared/lib/entity-links'
 import { cn, formatBytes } from '@/shared/lib/utils'
 import type { ChatReplyPreview } from '@/shared/lib/types'
 import { t } from '@/shared/lib/i18n'
+import { MENTION_LISTBOX_ID, MentionAutocomplete, mentionOptionId } from './MentionAutocomplete'
 import { RefPicker } from './RefPicker'
+import { matchMembers, mentionedUserIds, openMention, type MentionTarget } from './mentions'
 import { uploadEncrypted } from './crypto/files'
 import { closedShortcode, findByShortcode, loadEmoji, matchShortcodes, openShortcode, type EmojiEntry } from './emoji/data'
 import { EMOJI_LISTBOX_ID, EmojiAutocomplete, emojiOptionId } from './emoji/EmojiAutocomplete'
@@ -45,6 +47,7 @@ const MAX_REFS = 5
 // The server throttles too; this keeps the request count down while someone types a paragraph.
 const TYPING_EVERY_MS = 3_000
 const MAX_EMOJI_SUGGESTIONS = 8
+const MAX_MENTION_SUGGESTIONS = 6
 
 export interface ComposerHandle {
   focus: () => void
@@ -78,13 +81,15 @@ export const Composer = forwardRef<
     conversationId: string
     draftKey?: string
     drafts?: Map<string, string>
-    onSend: (input: { body: string; attachments: OutgoingAttachment[]; refs: RefInput[] }) => void
+    onSend: (input: { body: string; attachments: OutgoingAttachment[]; refs: RefInput[]; mentions?: string[] }) => void
+    /** The people `@` can mention: the other members of a group; absent in a DM. */
+    mentionable?: MentionTarget[]
     replyTo?: ChatReplyPreview | null
     onCancelReply?: () => void
     onArrowUpEmpty?: () => void
     disabled?: boolean
   }
->(function Composer({ conversationId, draftKey, drafts, onSend, replyTo, onCancelReply, onArrowUpEmpty, disabled }, ref) {
+>(function Composer({ conversationId, draftKey, drafts, onSend, mentionable, replyTo, onCancelReply, onArrowUpEmpty, disabled }, ref) {
   const [body, setBody] = useState(() => (draftKey ? drafts?.get(draftKey) ?? '' : ''))
   const [uploads, setUploads] = useState<PendingUpload[]>([])
   const [refs, setRefs] = useState<RefInput[]>([])
@@ -100,6 +105,9 @@ export const Composer = forwardRef<
   const [emojiIndex, setEmojiIndex] = useState(0)
   // `start:query` of the list closed with Esc; it stays closed until the text before the caret changes.
   const [emojiDismissed, setEmojiDismissed] = useState<string | null>(null)
+  const [mentionIndex, setMentionIndex] = useState(0)
+  // Same as `emojiDismissed`, for the `@` list.
+  const [mentionDismissed, setMentionDismissed] = useState<string | null>(null)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
   const galleryInputRef = useRef<HTMLInputElement>(null)
@@ -135,6 +143,11 @@ export const Composer = forwardRef<
   const suggestions = shortcode && shortcodeKey !== emojiDismissed ? matchShortcodes(emojiData, shortcode.query, MAX_EMOJI_SUGGESTIONS) : []
   const suggesting = suggestions.length > 0
 
+  const mention = mentionable ? openMention(body.slice(0, caret)) : null
+  const mentionKey = mention ? `${mention.start}:${mention.query}` : null
+  const mentionMatches = mention && mentionable && mentionKey !== mentionDismissed ? matchMembers(mentionable, mention.query, MAX_MENTION_SUGGESTIONS) : []
+  const mentioning = mentionMatches.length > 0
+
   // Replaces [start, end) of the field with text and puts the caret after it.
   const replaceRange = (start: number, end: number, text: string) => {
     setBody((current) => current.slice(0, start) + text + current.slice(end))
@@ -148,6 +161,10 @@ export const Composer = forwardRef<
 
   const pickSuggestion = (entry: EmojiEntry) => {
     if (shortcode) replaceRange(shortcode.start, caret, entry.emoji)
+  }
+
+  const pickMention = (target: MentionTarget) => {
+    if (mention) replaceRange(mention.start, caret, `@${target.name} `)
   }
 
   const insertAtCursor = (emoji: string) => {
@@ -172,6 +189,7 @@ export const Composer = forwardRef<
       setCaret(at)
     }
     setEmojiIndex(0)
+    setMentionIndex(0)
     if (value) signalTyping()
   }
 
@@ -272,7 +290,8 @@ export const Composer = forwardRef<
   const sendNow = () => {
     const attachments = uploads.flatMap((u) => (u.attachment ? [u.attachment] : []))
     if (!body.trim() && attachments.length === 0 && refs.length === 0) return
-    onSend({ body: body.trim(), attachments, refs })
+    const mentions = mentionable ? mentionedUserIds(body.trim(), mentionable) : []
+    onSend({ body: body.trim(), attachments, refs, ...(mentions.length > 0 ? { mentions } : {}) })
     setBody('')
     setUploads([])
     setRefs([])
@@ -281,6 +300,25 @@ export const Composer = forwardRef<
   }
 
   const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (mentioning) {
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault()
+        const step = e.key === 'ArrowDown' ? 1 : -1
+        setMentionIndex((i) => (i + step + mentionMatches.length) % mentionMatches.length)
+        return
+      }
+      if (e.key === 'Enter' || e.key === 'Tab') {
+        e.preventDefault()
+        const chosen = mentionMatches[Math.min(mentionIndex, mentionMatches.length - 1)]
+        if (chosen) pickMention(chosen)
+        return
+      }
+      if (e.key === 'Escape') {
+        e.preventDefault()
+        setMentionDismissed(mentionKey)
+        return
+      }
+    }
     if (suggesting) {
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
         e.preventDefault()
@@ -492,10 +530,16 @@ export const Composer = forwardRef<
           onSelect={(e) => setCaret(e.currentTarget.selectionStart)}
           onKeyDown={onKeyDown}
           role="combobox"
-          aria-expanded={suggesting}
-          aria-controls={suggesting ? EMOJI_LISTBOX_ID : undefined}
+          aria-expanded={suggesting || mentioning}
+          aria-controls={mentioning ? MENTION_LISTBOX_ID : suggesting ? EMOJI_LISTBOX_ID : undefined}
           aria-autocomplete="list"
-          aria-activedescendant={suggesting ? emojiOptionId(Math.min(emojiIndex, suggestions.length - 1)) : undefined}
+          aria-activedescendant={
+            mentioning
+              ? mentionOptionId(Math.min(mentionIndex, mentionMatches.length - 1))
+              : suggesting
+                ? emojiOptionId(Math.min(emojiIndex, suggestions.length - 1))
+                : undefined
+          }
           onPaste={onPaste}
           disabled={disabled}
           aria-label={t('common:labels.message')}
@@ -534,7 +578,8 @@ export const Composer = forwardRef<
         )}
       </div>
 
-      {suggesting ? <EmojiAutocomplete entries={suggestions} query={shortcode?.query ?? ''} activeIndex={Math.min(emojiIndex, suggestions.length - 1)} onPick={pickSuggestion} /> : null}
+      {mentioning ? <MentionAutocomplete entries={mentionMatches} activeIndex={Math.min(mentionIndex, mentionMatches.length - 1)} onPick={pickMention} /> : null}
+      {suggesting && !mentioning ? <EmojiAutocomplete entries={suggestions} query={shortcode?.query ?? ''} activeIndex={Math.min(emojiIndex, suggestions.length - 1)} onPick={pickSuggestion} /> : null}
 
       <RefPicker
         open={pickerOpen}

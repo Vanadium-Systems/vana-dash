@@ -1,8 +1,10 @@
-import { BellOff, Hash, Image, MessageSquarePlus, Paperclip } from 'lucide-react'
+import { BellOff, Hash, Image, MessageSquarePlus, Paperclip, Search } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { NavLink } from 'react-router-dom'
 import { Badge } from '@/shared/components/ui/badge'
 import { Button } from '@/shared/components/ui/button'
+import { Input } from '@/shared/components/ui/input'
+import { useDebounced } from '@/shared/hooks/use-debounced'
 import { EmptyState } from '@/shared/components/ui/empty-state'
 import { Skeleton } from '@/shared/components/ui/skeleton'
 import { useChatTyping, useLiveChatConversations } from '@/shared/hooks/use-chat'
@@ -15,6 +17,8 @@ import { t } from '@/shared/lib/i18n'
 import { useDecrypted } from './crypto/E2EProvider'
 import { useMinuteTick } from '@/shared/hooks/use-minute-tick'
 import { ChatAvatar } from './ChatAvatar'
+import { MessageSearchResults } from './MessageSearch'
+import { SEARCH_MIN_CHARS } from './search'
 
 // The conversation column: "Groups" and "Direct" sections, unread ones with the name in bold and
 // a count in a `Badge`, so not colour alone. A row is two lines (#17): name and time, then the
@@ -40,6 +44,9 @@ export function ConversationList({ meId, onNew }: { meId: string; onNew: () => v
   const listRef = useRef<HTMLDivElement>(null)
   const positions = useRef(new Map<string, number>())
   const order = conversations.data?.map((c) => c.id).join(',')
+  const [term, setTerm] = useState('')
+  const searched = useDebounced(term.trim(), 250)
+  const searching = searched.length >= SEARCH_MIN_CHARS
 
   useLayoutEffect(() => {
     const list = listRef.current
@@ -112,15 +119,32 @@ export function ConversationList({ meId, onNew }: { meId: string; onNew: () => v
           <MessageSquarePlus className="h-4 w-4" />
         </Button>
       </div>
+      <div className="px-3 pb-2">
+        <div className="relative">
+          <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+          <Input
+            type="search"
+            value={term}
+            onChange={(e) => setTerm(e.target.value)}
+            placeholder={t('messages:list.searchPlaceholder')}
+            aria-label={t('messages:list.searchLabel')}
+            className="pl-8"
+          />
+        </div>
+        {term.trim() ? <p className="mt-1 text-xs text-muted-foreground">{t('messages:list.searchHint')}</p> : null}
+      </div>
       <div ref={listRef} className="scroll-subtle min-h-0 flex-1 overflow-y-auto pb-2">
-        {groups.length > 0 ? (
+        {searching ? (
+          <MessageSearchResults term={searched} meId={meId} conversations={conversations.data} />
+        ) : null}
+        {!searching && groups.length > 0 ? (
           <Section title={t('messages:list.groups')}>
             {groups.map((conversation) => (
               <Row key={conversation.id} conversation={conversation} meId={meId} typingIds={typing.get(conversation.id) ?? []} />
             ))}
           </Section>
         ) : null}
-        {direct.length > 0 ? (
+        {!searching && direct.length > 0 ? (
           <Section title={t('messages:list.direct')}>
             {direct.map((conversation) => (
               <Row key={conversation.id} conversation={conversation} meId={meId} typingIds={typing.get(conversation.id) ?? []} />

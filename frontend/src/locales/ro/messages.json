@@ -29,7 +29,16 @@
     "noMessagesYet": "Niciun mesaj încă",
     "muted": "Notificările sunt oprite",
     "photo": "Poză",
-    "youPrefix": "Tu:"
+    "youPrefix": "Tu:",
+    "searchLabel": "Caută în toate mesajele",
+    "searchPlaceholder": "Caută în mesaje",
+    "searchClear": "Șterge căutarea",
+    "searchNoResults": "Niciun mesaj nu conține textul",
+    "searchHint": "Caută doar în mesajele deschise deja pe acest dispozitiv.",
+    "searchCapped": "Primele {{count}} rezultate. Precizează căutarea ca să găsești mesajul.",
+    "searchHits_one": "{{count}} mesaj",
+    "searchHits_few": "{{count}} mesaje",
+    "searchHits_other": "{{count}} de mesaje"
   },
   "presence": {
     "activeNow": "Activ acum",
@@ -79,7 +88,8 @@
     "newCount_one": "{{count}} mesaj nou",
     "newCount_few": "{{count}} mesaje noi",
     "newCount_other": "{{count}} de mesaje noi",
-    "newer": "Mesaje mai noi"
+    "newer": "Mesaje mai noi",
+    "forwarded": "Redirecționat"
   },
   "actions": {
     "reply": "Răspunde",
@@ -92,7 +102,8 @@
     "reactWith": "Reacționează cu {{emoji}}",
     "reactionSummary_one": "{{emoji}} de la {{names}}",
     "reactionSummary_few": "{{emoji}} de la {{count}} oameni: {{names}}",
-    "reactionSummary_other": "{{emoji}} de la {{count}} de oameni: {{names}}"
+    "reactionSummary_other": "{{emoji}} de la {{count}} de oameni: {{names}}",
+    "forward": "Redirecționează"
   },
   "reply": {
     "to": "Răspunzi lui {{name}}",
@@ -277,5 +288,18 @@
     "pause": "Pauză",
     "seek": "Poziția în nota vocală",
     "speed": "Viteză de redare {{rate}}×, schimbă"
+  },
+  "forward": {
+    "title": "Redirecționează în",
+    "done": "Redirecționat în {{name}}",
+    "nothing": "Mesajul nu are text sau fișiere de redirecționat",
+    "noConversations": "Nicio conversație în care să redirecționezi.",
+    "skippedFiles_one": "{{count}} fișier vechi, necriptat, nu a fost redirecționat.",
+    "skippedFiles_few": "{{count}} fișiere vechi, necriptate, nu au fost redirecționate.",
+    "skippedFiles_other": "{{count}} de fișiere vechi, necriptate, nu au fost redirecționate."
+  },
+  "mentions": {
+    "suggestions": "Membrii conversației",
+    "you": "Te-a menționat"
   }
 }
