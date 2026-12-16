@@ -13,7 +13,7 @@ import { emailDrafts, emailSends, emailSuppressions, emailTemplates, roles, user
 import type { EmailAttachment, SendEmailResult } from '../../shared/lib/email.js'
 import { saveDocument } from '../../shared/lib/storage.js'
 import { emailImageStoragePath } from './images-service.js'
-import { getIdentities } from './settings-service.js'
+import { getIdentities, resolveOutreachReplyTo, updateEmailSettings } from './settings-service.js'
 
 import { effectiveFeatures } from '../../shared/lib/session.js'
 import type { SessionUser } from '../../shared/lib/session.js'
@@ -54,6 +54,7 @@ const sendEmailWithResultMock =
       html?: string
       from?: string
       headers?: Record<string, string>
+      replyTo?: string
       attachments?: EmailAttachment[]
     }) => Promise<SendEmailResult>
   >()
@@ -125,6 +126,25 @@ describe('bulkSend', () => {
     expect(sentArgs.html).not.toContain('<table')
     expect(sentArgs.headers?.['List-Unsubscribe']).toMatch(/^<.*\/api\/email\/unsubscribe\/\S+>$/)
     expect(sentArgs.headers?.['List-Unsubscribe-Post']).toBe('List-Unsubscribe=One-Click')
+  })
+
+  it('sets Reply-To on outreach sends: the default is the main identity, the setting overrides it', async () => {
+    sendEmailWithResultMock.mockResolvedValue({ ok: true })
+    try {
+      await bulkSend(admin, { templateId, recipients: [{ email: 'rt-default@example.com', nume: 'Ana' }], from: 'outreach' })
+      expect(sendEmailWithResultMock.mock.calls[0]![0].replyTo).toBe(await resolveOutreachReplyTo())
+      expect(sendEmailWithResultMock.mock.calls[0]![0].replyTo).toBeTruthy()
+
+      await updateEmailSettings({ outreachReplyTo: 'replies@example.com' })
+      await bulkSend(admin, { templateId, recipients: [{ email: 'rt-custom@example.com', nume: 'Ana' }], from: 'outreach' })
+      expect(sendEmailWithResultMock.mock.calls[1]![0].replyTo).toBe('replies@example.com')
+
+      // Not outreach: no Reply-To added.
+      await bulkSend(admin, { templateId, recipients: [{ email: 'rt-contact@example.com', nume: 'Ana' }], from: 'contact' })
+      expect(sendEmailWithResultMock.mock.calls[2]![0].replyTo).toBeUndefined()
+    } finally {
+      await updateEmailSettings({ outreachReplyTo: null })
+    }
   })
 
   it('falls back to the static text and omits headers when EMAIL_UNSUBSCRIBE_SECRET is unset (fail-closed)', async () => {

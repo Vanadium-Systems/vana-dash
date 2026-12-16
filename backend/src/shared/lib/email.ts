@@ -47,6 +47,8 @@ interface SendEmailOpts {
   /** Headere custom RFC (In-Reply-To/References) — folosite la reply-uri de thread
    *  (modulul Email) ca destinatarul să vadă corect firul de discuție. */
   headers?: Record<string, string>
+  /** Reply-To address (Resend `reply_to`). */
+  replyTo?: string
   /** Automatic email to someone outside the team (booking, contract, payment): also written to
    *  `email_sends` with no author, so it shows in Email → Sent and the Resend webhook updates its status. */
   showInSent?: boolean
@@ -96,6 +98,7 @@ async function sendEmailInternal(opts: SendEmailOpts): Promise<SendEmailResult> 
           ...(a.contentId ? { content_id: a.contentId } : {}),
         })),
         headers: opts.headers,
+        ...(opts.replyTo ? { reply_to: opts.replyTo } : {}),
       }),
       signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
     })

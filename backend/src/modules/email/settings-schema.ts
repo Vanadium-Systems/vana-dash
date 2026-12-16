@@ -36,6 +36,8 @@ export const EmailSettingsUpdateSchema = z.object({
   outreachSendHour: z.number().int().min(0).max(23).optional(),
   outreachSendWeekdaysOnly: z.boolean().optional(),
   outreachRealSendingEnabled: z.boolean().optional(),
+  // null clears it and brings back the default (the main identity).
+  outreachReplyTo: z.string().trim().email().max(254).nullable().optional(),
   identities: z.array(EmailIdentitySchema).min(1).max(10).optional(),
   // Imagini externe încărcate automat la deschiderea mailului (default OFF — pattern Gmail:
   // fără confirmare tăcută către expeditor). ON = fără butonul "Arată imaginile".

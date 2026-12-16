@@ -6,7 +6,7 @@ import { dashboardConfig } from '../../shared/db/schema/index.js'
 import { readDocument, saveDocument } from '../../shared/lib/storage.js'
 import type { EmailSettingsUpdateSchema, LogoUploadSchema } from './settings-schema.js'
 import { tr } from '../../shared/lib/i18n.js'
-import { defaultIdentities, getIdentities, resolveFromAddress, type EmailIdentity } from '../../shared/lib/email-identities.js'
+import { defaultIdentities, getDefaultIdentityKey, getIdentities, resolveFromAddress, type EmailIdentity } from '../../shared/lib/email-identities.js'
 
 export { defaultIdentities, getIdentities, resolveFromAddress, type EmailIdentity }
 
@@ -26,6 +26,7 @@ const KEYS = {
   outreachSendHour: 'email.outreach_send_hour',
   outreachSendWeekdaysOnly: 'email.outreach_send_weekdays_only',
   outreachRealSendingEnabled: 'email.outreach_real_sending_enabled',
+  outreachReplyTo: 'email.outreach_reply_to',
   identities: 'email.identities',
   autoLoadImages: 'email.auto_load_images',
 } as const
@@ -91,6 +92,8 @@ export interface EmailSettings {
   outreachSendHour: number
   outreachSendWeekdaysOnly: boolean
   outreachRealSendingEnabled: boolean
+  /** Stored Reply-To for outreach sends; null = the default (see resolveOutreachReplyTo). */
+  outreachReplyTo: string | null
   identities: EmailIdentity[]
   autoLoadImages: boolean
 }
@@ -122,6 +125,7 @@ export async function getEmailSettings(): Promise<EmailSettings> {
     outreachSendHour,
     outreachSendWeekdaysOnly,
     outreachRealSendingEnabled,
+    outreachReplyTo,
     identities,
     autoLoadImages,
   ] = await Promise.all([
@@ -134,6 +138,7 @@ export async function getEmailSettings(): Promise<EmailSettings> {
     getValue<number>(KEYS.outreachSendHour),
     getValue<boolean>(KEYS.outreachSendWeekdaysOnly),
     getValue<boolean>(KEYS.outreachRealSendingEnabled),
+    getValue<string>(KEYS.outreachReplyTo),
     getIdentities(),
     getValue<boolean>(KEYS.autoLoadImages),
   ])
@@ -153,6 +158,7 @@ export async function getEmailSettings(): Promise<EmailSettings> {
     outreachSendHour: outreachSendHour ?? DEFAULT_OUTREACH_SEND_HOUR,
     outreachSendWeekdaysOnly: outreachSendWeekdaysOnly ?? DEFAULT_OUTREACH_SEND_WEEKDAYS_ONLY,
     outreachRealSendingEnabled: outreachRealSendingEnabled ?? false,
+    outreachReplyTo: outreachReplyTo || null,
     identities,
     autoLoadImages: autoLoadImages ?? false,
   }
@@ -170,10 +176,22 @@ export async function updateEmailSettings(input: z.infer<typeof EmailSettingsUpd
   if (input.outreachSendHour !== undefined) writes.push(setValue(KEYS.outreachSendHour, input.outreachSendHour))
   if (input.outreachSendWeekdaysOnly !== undefined) writes.push(setValue(KEYS.outreachSendWeekdaysOnly, input.outreachSendWeekdaysOnly))
   if (input.outreachRealSendingEnabled !== undefined) writes.push(setValue(KEYS.outreachRealSendingEnabled, input.outreachRealSendingEnabled))
+  if (input.outreachReplyTo !== undefined) writes.push(setValue(KEYS.outreachReplyTo, input.outreachReplyTo ?? ''))
   if (input.identities !== undefined) writes.push(setValue(KEYS.identities, input.identities))
   if (input.autoLoadImages !== undefined) writes.push(setValue(KEYS.autoLoadImages, input.autoLoadImages))
   await Promise.all(writes)
   return getEmailSettings()
+}
+
+/**
+ * Reply-To of outreach sends: the outreach subdomain has no MX, so replies must go to a real
+ * mailbox. The setting wins; otherwise the company's main (first) identity.
+ */
+export async function resolveOutreachReplyTo(): Promise<string> {
+  const stored = await getValue<string>(KEYS.outreachReplyTo)
+  if (stored) return stored
+  const mainKey = await getDefaultIdentityKey()
+  return mainKey ? resolveFromAddress(mainKey) : config.emailFromContact
 }
 
 const LOGO_CONTENT_TYPES: Record<string, string> = {

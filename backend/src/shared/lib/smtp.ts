@@ -29,6 +29,7 @@ export interface SmtpSendOptions {
   text: string
   html?: string
   headers?: Record<string, string>
+  replyTo?: string
   attachments?: SmtpAttachment[]
 }
 
@@ -135,6 +136,7 @@ export async function sendViaSmtp(cfg: SmtpMailboxConfig, opts: SmtpSendOptions)
       text: opts.text,
       html: opts.html ? `<div style="font-family:system-ui,sans-serif;color:#1a1a1a;line-height:1.5">${opts.html}</div>` : undefined,
       headers: opts.headers,
+      replyTo: opts.replyTo,
       attachments: opts.attachments?.map((a) => ({
         filename: a.filename,
         content: a.content,

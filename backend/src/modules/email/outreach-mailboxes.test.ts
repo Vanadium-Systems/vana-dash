@@ -24,7 +24,7 @@ import {
 } from './outreach-mailboxes-service.js'
 import { OutreachCapError } from './send-guard.js'
 import { sendCampaignEmail } from './service.js'
-import { updateEmailSettings } from './settings-service.js'
+import { resolveOutreachReplyTo, updateEmailSettings } from './settings-service.js'
 
 interface MiniSmtpState {
   port: number
@@ -288,6 +288,9 @@ describe('outreach mailboxes — integration', () => {
     expect(r2.row.outreachMailboxId).toBe(m2.id)
     expect(smtp.receivedMessages).toHaveLength(2)
     expect(smtp.receivedMessages[0]?.data).toContain('List-Unsubscribe-Post: List-Unsubscribe=One-Click')
+    // Default Reply-To: the main identity, since the outreach subdomain has no MX.
+    expect(smtp.receivedMessages[0]?.data).toContain(`Reply-To: ${await resolveOutreachReplyTo()}`)
+    expect(smtp.receivedMessages[0]?.data).not.toContain('outreach-replies@example.com')
 
     expect(await pickNextOutreachMailbox()).toBeNull()
     await expect(

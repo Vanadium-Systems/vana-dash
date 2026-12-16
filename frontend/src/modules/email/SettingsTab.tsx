@@ -188,6 +188,7 @@ function OutreachCapCard() {
   const [cap, setCap] = useState(50)
   const [sendHour, setSendHour] = useState(10)
   const [weekdaysOnly, setWeekdaysOnly] = useState(true)
+  const [replyTo, setReplyTo] = useState('')
 
   const settings = useQuery({
     queryKey: ['email', 'settings'],
@@ -199,6 +200,7 @@ function OutreachCapCard() {
       setCap(settings.data.outreachDailyCap)
       setSendHour(settings.data.outreachSendHour)
       setWeekdaysOnly(settings.data.outreachSendWeekdaysOnly)
+      setReplyTo(settings.data.outreachReplyTo ?? '')
     }
   }, [settings.data])
 
@@ -208,6 +210,7 @@ function OutreachCapCard() {
         outreachDailyCap: cap,
         outreachSendHour: sendHour,
         outreachSendWeekdaysOnly: weekdaysOnly,
+        outreachReplyTo: replyTo.trim() || null,
       }),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['email', 'settings'] })
@@ -245,6 +248,18 @@ function OutreachCapCard() {
           <Checkbox checked={weekdaysOnly} onChange={(e) => setWeekdaysOnly(e.target.checked)} />
           {t('email:settings.weekdaysOnly')}
         </label>
+      </div>
+      <div className="max-w-sm space-y-2">
+        <Label htmlFor="outreach-reply-to">{t('email:settings.outreachReplyTo')}</Label>
+        <Input
+          id="outreach-reply-to"
+          type="email"
+          className="font-mono"
+          placeholder={t('email:settings.outreachReplyToPlaceholder')}
+          value={replyTo}
+          onChange={(e) => setReplyTo(e.target.value)}
+        />
+        <p className="text-xs text-muted-foreground">{t('email:settings.outreachReplyToHint')}</p>
       </div>
       <Button onClick={() => save.mutate()} disabled={save.isPending}>
         {save.isPending ? t('common:states.saving') : t('common:actions.save')}

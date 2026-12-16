@@ -1120,6 +1120,7 @@ export interface EmailSettings {
   outreachDailyCap: number
   outreachSendHour: number
   outreachSendWeekdaysOnly: boolean
+  outreachReplyTo?: string | null
   outreachRealSendingEnabled?: boolean
   identities?: EmailIdentity[] | null
   autoLoadImages?: boolean

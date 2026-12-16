@@ -21,7 +21,7 @@ import { isLocalSmtpHost, sendViaSmtp } from '../../shared/lib/smtp.js'
 import { resolvePeriod } from '../../shared/lib/period.js'
 import { htmlToPlainText } from './html-to-text.js'
 import { inlineStoredImages } from './images-service.js'
-import { getEmailSettings, resolveFromAddress } from './settings-service.js'
+import { getEmailSettings, resolveFromAddress, resolveOutreachReplyTo } from './settings-service.js'
 import { buildSignature, escapeHtml } from './signature.js'
 import { buildUnsubscribeToken } from './unsubscribe-token.js'
 import { getSuppressedEmails, suppressEmail } from './unsubscribe-service.js'
@@ -261,6 +261,8 @@ export async function sendCampaignEmail(params: SendCampaignEmailParams): Promis
   ]
   const renderedSubject = renderBody(template.subject, nume)
   const headers = unsubscribeHeaders(to)
+  // The outreach subdomain has no MX: without a Reply-To the replies are lost.
+  const replyTo = from === OUTREACH_IDENTITY ? await resolveOutreachReplyTo() : undefined
 
   let result: SendEmailResult
   let sendStatus: 'sent' | 'bounced' | 'failed' = 'sent'
@@ -295,6 +297,7 @@ export async function sendCampaignEmail(params: SendCampaignEmailParams): Promis
         text,
         html: sendHtml,
         headers,
+        replyTo,
         attachments: resolvedAttachments,
       },
     )
@@ -322,6 +325,7 @@ export async function sendCampaignEmail(params: SendCampaignEmailParams): Promis
       html: sendHtml,
       from: fromAddress,
       headers,
+      replyTo,
       attachments: resolvedAttachments,
     })
     sendStatus = result.ok ? 'sent' : 'failed'
