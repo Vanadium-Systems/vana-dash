@@ -44,7 +44,7 @@ const HIGHLIGHT_MS = 1500
 // What a deleted message waits for before the server delete runs, the length of the undo toast.
 const UNDO_MS = 6000
 
-export function ThreadView({ conversation, meId, onBack }: { conversation: ChatConversation; meId: string; onBack?: () => void }) {
+export function ThreadView({ conversation, meId, onBack, drafts }: { conversation: ChatConversation; meId: string; onBack?: () => void; drafts?: Map<string, string> }) {
   const thread = useThreadMessages(conversation.id)
   useMinuteTick()
   const navigate = useNavigate()
@@ -622,6 +622,8 @@ export function ThreadView({ conversation, meId, onBack }: { conversation: ChatC
       <Composer
         ref={composerRef}
         conversationId={conversation.id}
+        draftKey={`${meId}:${conversation.id}`}
+        drafts={drafts}
         replyTo={replyTo}
         onCancelReply={() => setReplyTo(null)}
         onArrowUpEmpty={() => {

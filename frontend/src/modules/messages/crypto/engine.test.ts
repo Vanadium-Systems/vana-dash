@@ -1,5 +1,5 @@
 import { GroupSession, GroupSessionVersion, initAsync } from '@towns-protocol/vodozemac'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { E2EEngine, type DirectoryDevice, type Identity, type KeysApi, type PendingToDevice } from './engine'
 import { deviceSignaturePayload, verifyMaster } from './primitives'
 import { memoryCryptoStore } from './store'
@@ -111,12 +111,12 @@ class FakeServer {
           })
         }
       },
-      pendingToDevice: async (deviceId) => {
+      pendingToDevice: async (deviceId, afterId) => {
         own(deviceId)
-        return this.queue.filter((m) => m.recipient === deviceId).slice(0, 100)
+        return this.queue.filter((m) => m.recipient === deviceId && m.id > afterId).slice(0, 100)
       },
-      ackToDevice: async (deviceId, upToId) => {
-        this.queue = this.queue.filter((m) => m.recipient !== deviceId || m.id > upToId)
+      ackToDevice: async (deviceId, ids) => {
+        this.queue = this.queue.filter((m) => m.recipient !== deviceId || !ids.includes(m.id))
       },
       putBackup: async (sessions) => {
         log(sessions)
@@ -153,6 +153,75 @@ async function read(engine: E2EEngine, message: Parameters<E2EEngine['decrypt']>
 }
 
 describe('end-to-end engine', () => {
+  it('retains a room key when Olm decryption fails so it can be retried', async () => {
+    const server = new FakeServer()
+    const ana = await server.device('ana')
+    const bob = await server.device('bob')
+    await ana.createIdentity()
+    await bob.createIdentity()
+    server.members.set(CONVERSATION, ['ana', 'bob'])
+    const message = await send(server, ana, 'Retry this key')
+    const bobId = server.devices.find((device) => device.userId === 'bob')!.id
+    const keyId = server.queue.find((item) => item.recipient === bobId)!.id
+    const internals = bob as unknown as { decryptOlm: (item: PendingToDevice) => Promise<unknown> }
+    const decryptOlm = internals.decryptOlm
+    internals.decryptOlm = async () => null
+    await bob.syncToDevice()
+    internals.decryptOlm = decryptOlm
+    expect(server.queue.some((item) => item.id === keyId)).toBe(true)
+    expect(await read(bob, message)).toBe('Retry this key')
+  })
+
+  it('processes later pages past failed items', async () => {
+    const server = new FakeServer()
+    const ana = await server.device('ana')
+    const bob = await server.device('bob')
+    await ana.createIdentity()
+    await bob.createIdentity()
+    server.members.set(CONVERSATION, ['ana', 'bob'])
+    const message = await send(server, ana, 'Later page')
+    const bobId = server.devices.find((device) => device.userId === 'bob')!.id
+    const real = server.queue.find((item) => item.recipient === bobId)!
+    server.queue = Array.from({ length: 100 }, (_, index) => ({ ...real, id: real.id + index, ciphertext: 'invalid' }))
+    server.queue.push({ ...real, id: real.id + 100 })
+    const internals = bob as unknown as { decryptOlm: (item: PendingToDevice) => Promise<unknown> }
+    const decryptOlm = internals.decryptOlm.bind(bob)
+    internals.decryptOlm = (item) => item.ciphertext === 'invalid' ? Promise.resolve(null) : decryptOlm(item)
+    await bob.syncToDevice()
+    expect(server.queue).toHaveLength(100)
+    expect(await bob.decrypt(message)).toEqual({ status: 'ok', content: { body: 'Later page', attachments: [] } })
+  })
+
+  it('retries a missing key while the author is offline and stops after the bounded schedule', async () => {
+    const server = new FakeServer()
+    const ana = await server.device('ana')
+    const bob = await server.device('bob')
+    await ana.createIdentity()
+    await bob.createIdentity()
+    server.members.set(CONVERSATION, ['ana'])
+    const message = await send(server, ana, 'Offline author')
+    server.members.set(CONVERSATION, ['ana', 'bob'])
+    vi.useFakeTimers()
+    try {
+      expect((await bob.decrypt(message)).status).toBe('missing-key')
+      await bob.whenIdle()
+      const requests = () => server.queue.filter((item) => item.senderUserId === 'bob').length
+      expect(requests()).toBe(1)
+      for (const [delay, count] of [[2000, 2], [10000, 3], [30000, 4], [60000, 5]] as const) {
+        await vi.advanceTimersByTimeAsync(delay)
+        await bob.whenIdle()
+        expect(requests()).toBe(count)
+      }
+      await vi.advanceTimersByTimeAsync(120000)
+      await bob.whenIdle()
+      expect(requests()).toBe(5)
+    } finally {
+      bob.dispose()
+      ana.dispose()
+      vi.useRealTimers()
+    }
+  })
+
   it('a group of 3 people on 2 devices each reads; a removed member does not read what comes after', async () => {
     const server = new FakeServer()
     const ana1 = await server.device('ana')

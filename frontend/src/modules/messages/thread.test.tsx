@@ -12,6 +12,7 @@ import { linkFor, parseDashLink } from '@/shared/lib/entity-links'
 import type { ChatConversation, ChatEncrypted, ChatMessage, ChatMessageRef, RefType, SessionPayload } from '@/shared/lib/types'
 import { JumpToBottom } from './JumpToBottom'
 import { ThreadView } from './ThreadView'
+import { Composer } from './Composer'
 
 // The thread after the Mesaje sprint: the "New" line, reactions, the quote that jumps, the card
 // of an object the reader cannot open, and the links that cards and pasted URLs go through.
@@ -41,6 +42,7 @@ vi.mock('./crypto/engine', async (original) => ({
     init = async () => 'ready'
     syncToDevice = async () => {}
     forgetDevices = () => {}
+    dispose = () => {}
     subscribe = fakeEngine.subscribe
     encrypt = fakeEngine.encrypt
     decrypt = fakeEngine.decrypt
@@ -268,7 +270,62 @@ describe('ThreadView', () => {
   })
 })
 
+describe('composer drafts', () => {
+  it('keeps text isolated by user and conversation while switching threads', async () => {
+    const drafts = new Map<string, string>()
+    const show = async (key: string) => {
+      await act(async () => root.render(<QueryClientProvider client={queryClient}><MemoryRouter><Composer key={key} conversationId={key} draftKey={key} drafts={drafts} onSend={() => {}} /></MemoryRouter></QueryClientProvider>))
+    }
+    await show('u1:c1')
+    const field = container.querySelector('textarea')!
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(field, 'draft one')
+      field.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    await show('u1:c2')
+    expect(container.querySelector('textarea')!.value).toBe('')
+    await show('u2:c1')
+    expect(container.querySelector('textarea')!.value).toBe('')
+    await show('u1:c1')
+    expect(container.querySelector('textarea')!.value).toBe('draft one')
+  })
+})
+
 describe('ThreadView, end-to-end', () => {
+  it('retries a failed send with the original client id and content', async () => {
+    page = { lastReadMessageId: null, messages: [] }
+    queryClient.setQueryData(['chat', 'conversations'], [conversation])
+    const defaultFetch = vi.mocked(fetch).getMockImplementation()!
+    let failed = false
+    vi.mocked(fetch).mockImplementation(async (url, init) => {
+      if (!failed && init?.method === 'POST' && String(url).endsWith('/messages')) {
+        failed = true
+        throw new Error('network error')
+      }
+      return defaultFetch(url, init)
+    })
+    await renderThread()
+    const field = container.querySelector<HTMLTextAreaElement>('textarea[aria-label="Mesaj"]')!
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(field, 'retry text')
+      field.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    await act(async () => {
+      container.querySelector<HTMLButtonElement>('button[aria-label="Trimite"]')!.click()
+      await new Promise((resolve) => setTimeout(resolve, 50))
+    })
+    const retry = [...container.querySelectorAll('button')].find((button) => button.textContent?.includes('Reîncearcă'))!
+    expect(retry).toBeTruthy()
+    await act(async () => { retry.click(); await new Promise((resolve) => setTimeout(resolve, 50)) })
+    const posts = vi.mocked(fetch).mock.calls.filter(([url, init]) => init?.method === 'POST' && String(url).endsWith('/messages'))
+    expect(posts).toHaveLength(2)
+    const first = JSON.parse(posts[0]![1]!.body as string)
+    const second = JSON.parse(posts[1]![1]!.body as string)
+    expect(second.clientId).toBe(first.clientId)
+    expect(fakeEngine.encrypt).toHaveBeenCalledTimes(2)
+    expect(fakeEngine.encrypt.mock.calls[1]![2]).toEqual(fakeEngine.encrypt.mock.calls[0]![2])
+  })
+
   it('sends an empty body and the ciphertext, then shows the saved message decrypted', async () => {
     page = { lastReadMessageId: null, messages: [] }
     queryClient.setQueryData(['chat', 'conversations'], [conversation])

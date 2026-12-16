@@ -92,6 +92,7 @@ export function E2EProvider({ children }: { children: ReactNode }) {
     if (!enabled || !userId) return
     let cancelled = false
     let unsubscribe = () => {}
+    let activeEngine: E2EEngine | undefined
     setState({ engine: null, status: 'loading' })
     void (async () => {
       if (!isSupported() || !(await hasEd25519())) {
@@ -112,6 +113,7 @@ export function E2EProvider({ children }: { children: ReactNode }) {
         return list.find((conversation) => conversation.id === conversationId)?.members.map((member) => member.id) ?? []
       }
       const engine = new E2EEngine(userId, cryptoStore, keysApi, membersOf)
+      activeEngine = engine
       const status = await engine.init()
       if (cancelled) return
       unsubscribe = engine.subscribe(() => {
@@ -138,6 +140,7 @@ export function E2EProvider({ children }: { children: ReactNode }) {
     })
     return () => {
       cancelled = true
+      activeEngine?.dispose()
       unsubscribe()
       plainMemory.clear()
       sentMemory.clear()

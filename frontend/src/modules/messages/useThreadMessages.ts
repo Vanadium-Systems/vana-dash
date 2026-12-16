@@ -171,11 +171,11 @@ export function useThreadMessages(conversationId: string | undefined) {
   }, [queryClient, queryKey])
 
   const send = useCallback(
-    async (input: SendInput): Promise<void> => {
+    async (input: SendInput, retryId?: string): Promise<void> => {
       if (!conversationId) return
-      const clientId = crypto.randomUUID()
+      const clientId = retryId ?? crypto.randomUUID()
       setPending((current) => [
-        ...current,
+        ...current.filter((m) => m.clientId !== clientId),
         {
           clientId,
           body: input.body,
@@ -236,10 +236,9 @@ export function useThreadMessages(conversationId: string | undefined) {
 
   const retry = useCallback(
     async (clientId: string) => {
-      const failed = pending.find((m) => m.clientId === clientId)
+      const failed = pending.find((m) => m.clientId === clientId && m.status === 'failed')
       if (!failed) return
-      setPending((current) => current.filter((m) => m.clientId !== clientId))
-      await send(failed.input)
+      await send(failed.input, clientId)
     },
     [pending, send],
   )

@@ -99,11 +99,11 @@ export function keyRoutes(app: FastifyInstance) {
 
   server.get('/api/chat/keys/to-device', { preHandler, schema: { querystring: PendingToDeviceQuerySchema } }, async (req) => ({
     success: true,
-    data: await keys.pendingToDevice(req.me.id, req.query.deviceId, req.query.limit),
+    data: await keys.pendingToDevice(req.me.id, req.query.deviceId, req.query.limit, req.query.afterId),
   }))
 
   server.post('/api/chat/keys/to-device/ack', { preHandler, schema: { body: AckToDeviceSchema } }, async (req) => {
-    await keys.ackToDevice(req.me.id, req.body.deviceId, req.body.upToId)
+    await keys.ackToDevice(req.me.id, req.body.deviceId, req.body)
     return { success: true }
   })
 

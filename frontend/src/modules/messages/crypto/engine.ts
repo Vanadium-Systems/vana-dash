@@ -88,8 +88,8 @@ export interface KeysApi {
   devicesOf(userIds: string[]): Promise<{ userId: string; masterKey: string | null; devices: DirectoryDevice[] }[]>
   claim(deviceIds: string[]): Promise<{ deviceId: string; keyId: string; publicKey: string }[]>
   sendToDevice(senderDeviceId: string, messages: { deviceId: string; messageType: 0 | 1; ciphertext: string }[]): Promise<void>
-  pendingToDevice(deviceId: string): Promise<PendingToDevice[]>
-  ackToDevice(deviceId: string, upToId: number): Promise<void>
+  pendingToDevice(deviceId: string, afterId: number): Promise<PendingToDevice[]>
+  ackToDevice(deviceId: string, ids: number[]): Promise<void>
   putBackup(sessions: { sessionId: string; firstIndex: number; data: string }[]): Promise<void>
   readBackup(after: number): Promise<{ id: number; sessionId: string; firstIndex: number; data: string }[]>
 }
@@ -216,6 +216,15 @@ export class E2EEngine {
 
   /** Sessions this tab already asked for: one request per session and page load. */
   private requestedKeys = new Set<string>()
+  private missingMessages = new Map<string, Set<string>>()
+  private keyRetryTimers = new Map<string, ReturnType<typeof setTimeout>>()
+  private disposed = false
+
+  dispose(): void {
+    this.disposed = true
+    for (const timer of this.keyRetryTimers.values()) clearTimeout(timer)
+    this.keyRetryTimers.clear()
+  }
 
   constructor(
     readonly userId: string,
@@ -594,18 +603,22 @@ export class E2EEngine {
   syncToDevice(): Promise<number> {
     return this.serial(async () => {
       let handled = 0
+      let afterId = 0
       for (;;) {
-        const pending = await this.api.pendingToDevice(this.deviceId)
+        const pending = await this.api.pendingToDevice(this.deviceId, afterId)
         if (pending.length === 0) break
+        const ids: number[] = []
         for (const item of pending) {
           const payload = await this.decryptOlm(item)
+          if (payload) ids.push(item.id)
           // Redirected or replayed: the server cannot forge the payload, only misroute it.
           if (payload && payload.sender === item.senderDeviceId && payload.recipient === this.deviceId) {
             await this.handleOlm(item, payload)
             handled++
           }
         }
-        await this.api.ackToDevice(this.deviceId, pending[pending.length - 1]!.id)
+        if (ids.length) await this.api.ackToDevice(this.deviceId, ids)
+        afterId = pending[pending.length - 1]!.id
         if (pending.length < 100) break
       }
       const me = await this.api.me(this.deviceId)
@@ -791,7 +804,7 @@ export class E2EEngine {
       if (!packed) return { status: 'invalid' }
       const record = await this.store.get<InboundRecord>('inbound', packed.sessionId)
       if (!record) {
-        this.requestKey(message.conversationId, message.authorUserId, packed.sessionId)
+        this.requestKey(message.conversationId, message.authorUserId, packed.sessionId, message.id)
         return { status: 'missing-key' }
       }
       // A key from Ana's device decrypts only Ana's messages, in the conversation it was sent for.
@@ -817,10 +830,19 @@ export class E2EEngine {
           createdAt: message.createdAt,
           ...content,
         } satisfies PlainRecord)
+        const missing = this.missingMessages.get(packed.sessionId)
+        missing?.delete(message.id)
+        if (missing && missing.size === 0) {
+          this.missingMessages.delete(packed.sessionId)
+          this.requestedKeys.delete(packed.sessionId)
+          const timer = this.keyRetryTimers.get(packed.sessionId)
+          if (timer) clearTimeout(timer)
+          this.keyRetryTimers.delete(packed.sessionId)
+        }
         return { status: 'ok', content }
       } catch {
         // Before the first known index (key shared after this message) or corrupt.
-        this.requestKey(message.conversationId, message.authorUserId, packed.sessionId)
+        this.requestKey(message.conversationId, message.authorUserId, packed.sessionId, message.id)
         return { status: 'missing-key' }
       } finally {
         session.free()
@@ -833,16 +855,32 @@ export class E2EEngine {
    * colleague who joined the group later, or opened Mesaje for the first time after being written
    * to. Answers arrive as `forwarded_key` over to-device. Not awaited: decrypt stays fast.
    */
-  private requestKey(conversationId: string, authorUserId: string, sessionId: string): void {
-    if (this.status !== 'ready' || this.requestedKeys.has(sessionId)) return
+  private requestKey(conversationId: string, authorUserId: string, sessionId: string, messageId: string): void {
+    if (this.disposed || this.status !== 'ready') return
+    const missing = this.missingMessages.get(sessionId) ?? new Set<string>()
+    missing.add(messageId)
+    this.missingMessages.set(sessionId, missing)
+    if (this.requestedKeys.has(sessionId)) return
     this.requestedKeys.add(sessionId)
-    void this.serial(async () => {
-      const targets = [
-        ...(await this.trustedDevices(authorUserId)),
-        ...(authorUserId === this.userId ? [] : await this.trustedDevices(this.userId)),
-      ].filter((device) => device.id !== this.deviceId)
-      await this.sendOlm(targets, () => ({ type: 'key_request', conversationId, sessionId }))
-    }).catch(() => this.requestedKeys.delete(sessionId))
+    const delays = [2000, 10000, 30000, 60000]
+    const send = (attempt: number) => {
+      void this.serial(async () => {
+        if (this.disposed || !this.requestedKeys.has(sessionId)) return
+        if (attempt > 0) {
+          this.directory.delete(authorUserId)
+          this.directory.delete(this.userId)
+        }
+        const targets = [
+          ...(await this.trustedDevices(authorUserId)),
+          ...(authorUserId === this.userId ? [] : await this.trustedDevices(this.userId)),
+        ].filter((device) => device.id !== this.deviceId)
+        await this.sendOlm(targets, () => ({ type: 'key_request', conversationId, sessionId }))
+      }).catch(() => undefined).finally(() => {
+        if (this.disposed || !this.requestedKeys.has(sessionId) || attempt >= delays.length) return
+        this.keyRetryTimers.set(sessionId, setTimeout(() => send(attempt + 1), delays[attempt]))
+      })
+    }
+    send(0)
   }
 
   private async answerKeyRequest(requester: DirectoryDevice, conversationId: string, sessionId: string): Promise<void> {
