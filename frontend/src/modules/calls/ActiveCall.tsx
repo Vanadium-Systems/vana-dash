@@ -43,7 +43,7 @@ export function ActiveCallProvider({ children }: { children: ReactNode }) {
   )
 }
 
-/** The slot's box on screen, kept current while the page resizes or scrolls. */
+/** The slot's box on screen, kept current while the page resizes. */
 function useBox(slot: HTMLElement | null): DOMRect | null {
   const [box, setBox] = useState<DOMRect | null>(null)
   useLayoutEffect(() => {
@@ -56,11 +56,9 @@ function useBox(slot: HTMLElement | null): DOMRect | null {
     const observer = new ResizeObserver(measure)
     observer.observe(slot)
     window.addEventListener('resize', measure)
-    window.addEventListener('scroll', measure, true)
     return () => {
       observer.disconnect()
       window.removeEventListener('resize', measure)
-      window.removeEventListener('scroll', measure, true)
     }
   }, [slot])
   return box

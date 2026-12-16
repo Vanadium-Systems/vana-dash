@@ -14,26 +14,34 @@ import {
 } from 'livekit-client'
 import E2EEWorker from 'livekit-client/e2ee-worker?worker'
 import {
+  ArrowLeft,
   Ban,
   Bluetooth,
+  Check,
   Clock,
+  Copy,
   Lock,
   LayoutGrid,
   Maximize2,
   Mic,
+  MicOff,
   Monitor,
+  MonitorOff,
+  MoreHorizontal,
   PhoneOff,
   RefreshCw,
   Users,
   Video,
+  VideoOff,
   Volume2,
 } from 'lucide-react'
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { toastError } from '@/shared/lib/errors'
 import { Alert } from '@/shared/components/ui/alert'
 import { Button } from '@/shared/components/ui/button'
-import { StatePill } from '@/shared/components/ui/state-pill'
+import { DropdownMenuItem, DropdownMenuTrigger } from '@/shared/components/ui/dropdown-menu'
+import { ResponsiveMenu, ResponsiveMenuContent } from '@/shared/components/ui/responsive-menu'
 import { formatDuration } from '@/shared/lib/format'
 import { t } from '@/shared/lib/i18n'
 import { isNative } from '@/shared/lib/native'
@@ -56,7 +64,10 @@ export interface LiveKitRoomViewProps {
   e2eeKey: string
   kind: CallKind
   title: string
-  headerActions?: ReactNode
+  /** The arrow at the top left: leaves the page and keeps the call running in the corner. */
+  onBack?: () => void
+  /** "Copy link" in the More menu; absent where there is no public link. */
+  onCopyLink?: () => void
   publicFallbackUrl?: string | null
   /** Since when the room runs, and when it closes; the room's metadata overrides the latter after an extension. */
   startedAt?: string
@@ -174,10 +185,13 @@ function VideoElement({
   publication,
   mirror,
   contain,
+  local,
 }: {
   publication: TrackPublication | undefined
   mirror?: boolean
   contain?: boolean
+  /** Only your own picture is muted: a remote one plays whatever sound it carries. */
+  local?: boolean
 }) {
   const ref = useRef<HTMLVideoElement>(null)
   const track = publication?.track
@@ -197,7 +211,7 @@ function VideoElement({
       ref={ref}
       autoPlay
       playsInline
-      muted
+      muted={local}
       className={cn(
         'h-full w-full',
         contain ? 'object-contain' : 'object-cover',
@@ -289,6 +303,7 @@ function ParticipantTile({
           publication={tile.videoPublication}
           mirror={tile.isLocal && !tile.isScreenShare}
           contain={tile.isScreenShare}
+          local={tile.isLocal}
         />
       ) : (
         <div className="flex flex-col items-center gap-2 p-4">
@@ -326,7 +341,8 @@ export function LiveKitRoomView({
   e2eeKey,
   kind,
   title,
-  headerActions,
+  onBack,
+  onCopyLink,
   publicFallbackUrl,
   onLeave,
   onEndForAll,
@@ -715,54 +731,25 @@ export function LiveKitRoomView({
     )
   }
 
+  // Phone layout: one picture fills the screen, the others are small windows over it. With a
+  // single other person that is them full screen and you in the corner; with more, the grid.
+  const stageTile = focusedTile ?? (tiles.length === 2 ? tiles.find((tile) => !tile.isLocal) : undefined)
+  const sideTiles = stageTile ? tiles.filter((tile) => tile.key !== stageTile.key) : []
+  const connecting = connState === ConnectionState.Connecting
+  const personShares = tiles.map((tile) => ({ tile, control: shareControlFor(tile) })).filter((entry) => entry.control)
+  const controlClass = 'size-12 shrink-0 rounded-full'
+  const overlayClass = 'bg-background/80 backdrop-blur-sm'
+
   return (
-    <div className="flex h-full min-h-96 flex-col gap-3">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-2">
-        <div className="flex min-w-0 items-center gap-2">
-          <h1 className="truncate text-base font-semibold">{title}</h1>
-          <StatePill tone={e2eeActive ? 'success' : 'neutral'}>
-            <Lock className="mr-1 inline h-3 w-3" />
-            {t('calls:room.e2eeBadge')}
-          </StatePill>
-          <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
-            <Users className="h-3.5 w-3.5" />
-            {participants.length}
-          </span>
-          {startedAt ? <CallClock startedAt={startedAt} /> : null}
-          {connState === ConnectionState.Reconnecting ? (
-            <StatePill tone="warning">{t('calls:room.reconnecting')}</StatePill>
-          ) : null}
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          {headerActions}
-          {onEndForAll ? (
-            <Button variant="destructive" onClick={onEndForAll}>
-              {t('calls:actions.endForAll')}
-            </Button>
-          ) : null}
-        </div>
-      </div>
-
-      {closesAt ? <ExpiryNotice expiresAt={closesAt} onExtend={extend} /> : null}
-
-      {focusedTile ? (
-        <div className="flex min-h-0 flex-1 flex-col gap-3 md:flex-row">
-          <div className="grid min-h-0 flex-1">
-            <ParticipantTile tile={focusedTile} focused onToggleFocus={() => toggleFocus(focusedTile.key)} shareControl={shareControlFor(focusedTile)} />
-          </div>
-          {/* The others: a column beside the stage, a row of small tiles under it on a phone. */}
-          <div className="scroll-subtle grid max-h-32 shrink-0 grid-cols-3 gap-2 overflow-y-auto md:max-h-none md:w-56 md:grid-cols-1 md:content-start">
-            {tiles
-              .filter((tile) => tile.key !== focusedTile.key)
-              .map((tile) => (
-                <ParticipantTile key={tile.key} tile={tile} focused={false} compact onToggleFocus={() => toggleFocus(tile.key)} shareControl={shareControlFor(tile)} />
-              ))}
-          </div>
+    <div className="relative h-full min-h-96 overflow-hidden bg-background">
+      {stageTile ? (
+        <div className="absolute inset-0">
+          <ParticipantTile tile={stageTile} focused bare onToggleFocus={() => toggleFocus(stageTile.key)} />
         </div>
       ) : (
-        <div className={cn('grid min-h-0 flex-1 gap-3 auto-rows-fr', gridCols)}>
-          {connState === ConnectionState.Connecting && tiles.length === 0 ? (
-            <div className="flex items-center justify-center rounded-lg border bg-card p-6 text-sm text-muted-foreground">
+        <div className={cn('absolute inset-0 grid gap-2 p-2 pb-28 pt-20 auto-rows-fr', gridCols)}>
+          {connecting && tiles.length === 0 ? (
+            <div className="flex items-center justify-center rounded-lg bg-card p-6 text-sm text-muted-foreground">
               {t('calls:room.connecting')}
             </div>
           ) : (
@@ -779,97 +766,164 @@ export function LiveKitRoomView({
         </div>
       )}
 
+      {sideTiles.length > 0 ? (
+        <div className="scroll-subtle absolute right-3 top-[calc(5rem+env(safe-area-inset-top,0px))] z-10 flex max-h-[50dvh] flex-col gap-2 overflow-y-auto">
+          {sideTiles.map((tile) => (
+            <div key={tile.key} className="h-32 w-24 shrink-0 overflow-hidden rounded-lg shadow-float">
+              <ParticipantTile tile={tile} focused={false} bare onToggleFocus={() => toggleFocus(tile.key)} />
+            </div>
+          ))}
+        </div>
+      ) : null}
+
       {remoteAudioTracks.map((track) => (
         <AudioElement key={track.sid ?? track.mediaStreamID} track={track} />
       ))}
 
-      <div className="flex flex-wrap items-center justify-center gap-2 border-t pt-3">
-        <Button
-          type="button"
-          variant="outline"
-          className={!micEnabled ? 'text-destructive-text' : undefined}
-          onClick={() => void toggleMic()}
-          aria-label={micEnabled ? t('calls:room.muteMic') : t('calls:room.unmuteMic')}
-        >
-          <Mic className={cn('h-4 w-4', !micEnabled && 'opacity-50')} />
-          <span>{micEnabled ? t('calls:room.micOn') : t('calls:room.micOff')}</span>
-        </Button>
+      <div className="pointer-events-none absolute inset-x-0 top-0 z-20 space-y-2 p-3 pt-[calc(0.75rem+env(safe-area-inset-top,0px))]">
+        <div className="grid grid-cols-[3rem_1fr_3rem] items-start gap-2">
+          {onBack ? (
+            <Button
+              type="button"
+              size="icon"
+              variant="ghost"
+              className={cn('pointer-events-auto size-12 rounded-full', overlayClass)}
+              aria-label={t('calls:room.minimize')}
+              title={t('calls:room.minimize')}
+              onClick={onBack}
+            >
+              <ArrowLeft className="h-5 w-5" />
+            </Button>
+          ) : (
+            <span />
+          )}
+          <div className={cn('mx-auto flex min-w-0 max-w-full flex-col items-center rounded-lg px-3 py-1.5 text-center', overlayClass)}>
+            <h1 className="flex max-w-full items-center gap-1.5 text-sm font-semibold">
+              <span className="truncate">{title}</span>
+              {e2eeActive ? <Lock className="h-3 w-3 shrink-0 text-muted-foreground" aria-label={t('calls:room.e2eeBadge')} /> : null}
+            </h1>
+            <div className="flex items-center gap-2 text-xs text-muted-foreground">
+              {connState === ConnectionState.Reconnecting ? (
+                <span>{t('calls:room.reconnecting')}</span>
+              ) : connecting ? (
+                <span>{t('calls:room.connecting')}</span>
+              ) : startedAt ? (
+                <CallClock startedAt={startedAt} />
+              ) : null}
+              <span className="inline-flex items-center gap-1" title={t('calls:room.participants')}>
+                <Users className="h-3.5 w-3.5" />
+                {participants.length}
+              </span>
+            </div>
+          </div>
+          <span />
+        </div>
+        {closesAt ? (
+          <div className="pointer-events-auto">
+            <ExpiryNotice expiresAt={closesAt} onExtend={extend} />
+          </div>
+        ) : null}
+      </div>
 
-        <Button
-          type="button"
-          variant="outline"
-          className={!camEnabled ? 'text-muted-foreground' : undefined}
-          onClick={() => void toggleCam()}
-          aria-label={camEnabled ? t('calls:room.disableCam') : t('calls:room.enableCam')}
-        >
-          <Video className={cn('h-4 w-4', !camEnabled && 'opacity-50')} />
-          <span>{camEnabled ? t('calls:room.camOn') : t('calls:room.camOff')}</span>
-        </Button>
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 flex justify-center px-3 pb-[calc(1rem+env(safe-area-inset-bottom,0px))]">
+        <div className={cn('pointer-events-auto flex items-center gap-2 rounded-full p-2 shadow-float', overlayClass)}>
+          <ResponsiveMenu>
+            <DropdownMenuTrigger className={cn(controlClass, 'inline-flex items-center justify-center hover:bg-accent')}>
+              <MoreHorizontal className="h-5 w-5" />
+              <span className="sr-only">{t('calls:room.more')}</span>
+            </DropdownMenuTrigger>
+            <ResponsiveMenuContent title={t('calls:room.more')}>
+              {canScreenShare ? (
+                <DropdownMenuItem disabled={!mayShare && !screenEnabled} onClick={() => void toggleScreen()}>
+                  {screenEnabled ? <MonitorOff className="h-4 w-4" /> : <Monitor className="h-4 w-4" />}
+                  {screenEnabled ? t('calls:room.stopShare') : t('calls:room.startShare')}
+                </DropdownMenuItem>
+              ) : null}
+              {hostControls ? (
+                <DropdownMenuItem onClick={() => void changeSharing({ everyone: !sharePolicy.everyone })}>
+                  <Users className="h-4 w-4" />
+                  {t('calls:room.everyoneShares')}
+                  {sharePolicy.everyone ? <Check className="ml-auto h-4 w-4" /> : null}
+                </DropdownMenuItem>
+              ) : null}
+              {personShares.map(({ tile, control }) => (
+                <DropdownMenuItem key={tile.key} onClick={() => control?.onToggle()}>
+                  <Monitor className="h-4 w-4" />
+                  {t(control?.allowed ? 'calls:room.revokeShareFrom' : 'calls:room.allowShareTo', {
+                    name: tile.participant.name || tile.participant.identity,
+                  })}
+                </DropdownMenuItem>
+              ))}
+              {camEnabled && hasMultipleCameras ? (
+                <DropdownMenuItem onClick={() => void switchCamera()}>
+                  <RefreshCw className="h-4 w-4" />
+                  {t('calls:room.switchCamera')}
+                </DropdownMenuItem>
+              ) : null}
+              {hasNativeCall && audioState?.bluetooth && audioState.route !== 'speaker' ? (
+                <DropdownMenuItem onClick={() => void changeRoute(audioState.route === 'phone-mic' ? 'headset' : 'phone-mic')}>
+                  <Bluetooth className="h-4 w-4" />
+                  {audioState.route === 'phone-mic' ? t('calls:room.micPhone') : t('calls:room.micHeadset')}
+                </DropdownMenuItem>
+              ) : null}
+              {onCopyLink ? (
+                <DropdownMenuItem onClick={onCopyLink}>
+                  <Copy className="h-4 w-4" />
+                  {t('calls:actions.copyLink')}
+                </DropdownMenuItem>
+              ) : null}
+              {onEndForAll ? (
+                <DropdownMenuItem destructive onClick={onEndForAll}>
+                  <PhoneOff className="h-4 w-4" />
+                  {t('calls:actions.endForAll')}
+                </DropdownMenuItem>
+              ) : null}
+            </ResponsiveMenuContent>
+          </ResponsiveMenu>
 
-        {camEnabled && hasMultipleCameras ? (
+          {hasNativeCall && audioState ? (
+            <Button
+              type="button"
+              size="icon"
+              variant={audioState.route === 'speaker' ? 'default' : 'ghost'}
+              className={controlClass}
+              aria-pressed={audioState.route === 'speaker'}
+              aria-label={t('calls:room.speaker')}
+              title={t('calls:room.speaker')}
+              onClick={() => void changeRoute(audioState.route === 'speaker' ? (audioState.bluetooth ? 'headset' : 'earpiece') : 'speaker')}
+            >
+              <Volume2 className="h-5 w-5" />
+            </Button>
+          ) : null}
+
           <Button
             type="button"
-            variant="outline"
-            onClick={() => void switchCamera()}
-            aria-label={t('calls:room.switchCamera')}
+            size="icon"
+            variant="ghost"
+            className={cn(controlClass, !camEnabled && 'bg-muted')}
+            aria-label={camEnabled ? t('calls:room.disableCam') : t('calls:room.enableCam')}
+            title={camEnabled ? t('calls:room.disableCam') : t('calls:room.enableCam')}
+            onClick={() => void toggleCam()}
           >
-            <RefreshCw className="h-4 w-4" />
+            {camEnabled ? <Video className="h-5 w-5" /> : <VideoOff className="h-5 w-5" />}
           </Button>
-        ) : null}
 
-        {canScreenShare ? (
           <Button
             type="button"
-            variant={screenEnabled ? 'default' : 'outline'}
-            disabled={!mayShare && !screenEnabled}
-            title={!mayShare && !screenEnabled ? t('calls:room.shareNeedsHost') : undefined}
-            onClick={() => void toggleScreen()}
-            aria-label={screenEnabled ? t('calls:room.stopShare') : t('calls:room.startShare')}
+            size="icon"
+            variant="ghost"
+            className={cn(controlClass, !micEnabled && 'bg-muted')}
+            aria-label={micEnabled ? t('calls:room.muteMic') : t('calls:room.unmuteMic')}
+            title={micEnabled ? t('calls:room.muteMic') : t('calls:room.unmuteMic')}
+            onClick={() => void toggleMic()}
           >
-            <Monitor className="h-4 w-4" />
-            <span>{screenEnabled ? t('calls:room.stopShare') : t('calls:room.startShare')}</span>
+            {micEnabled ? <Mic className="h-5 w-5" /> : <MicOff className="h-5 w-5" />}
           </Button>
-        ) : null}
 
-        {hostControls ? (
-          <Button
-            type="button"
-            variant={sharePolicy.everyone ? 'default' : 'outline'}
-            aria-pressed={sharePolicy.everyone}
-            onClick={() => void changeSharing({ everyone: !sharePolicy.everyone })}
-          >
-            <Users className="h-4 w-4" />
-            <span>{t('calls:room.everyoneShares')}</span>
+          <Button type="button" size="icon" variant="destructive" className={controlClass} aria-label={t('calls:room.leave')} title={t('calls:room.leave')} onClick={leave}>
+            <PhoneOff className="h-5 w-5" />
           </Button>
-        ) : null}
-
-        {hasNativeCall && audioState ? (
-          <Button
-            type="button"
-            variant={audioState.route === 'speaker' ? 'default' : 'outline'}
-            aria-pressed={audioState.route === 'speaker'}
-            onClick={() => void changeRoute(audioState.route === 'speaker' ? (audioState.bluetooth ? 'headset' : 'earpiece') : 'speaker')}
-          >
-            <Volume2 className="h-4 w-4" />
-            <span>{t('calls:room.speaker')}</span>
-          </Button>
-        ) : null}
-
-        {hasNativeCall && audioState?.bluetooth && audioState.route !== 'speaker' ? (
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => void changeRoute(audioState.route === 'phone-mic' ? 'headset' : 'phone-mic')}
-          >
-            <Bluetooth className="h-4 w-4" />
-            <span>{audioState.route === 'phone-mic' ? t('calls:room.micPhone') : t('calls:room.micHeadset')}</span>
-          </Button>
-        ) : null}
-
-        <Button type="button" variant="destructive" onClick={leave}>
-          <PhoneOff className="h-4 w-4" />
-          <span>{t('calls:room.leave')}</span>
-        </Button>
+        </div>
       </div>
     </div>
   )

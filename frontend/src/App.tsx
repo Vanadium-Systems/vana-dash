@@ -180,6 +180,8 @@ export function App() {
               badge-ul de mesaje necitite, iar un context nu ajunge la propria componentă — pus
               în shell, ar arunca la fiecare pagină. */}
           <Route element={<ChatStreamProvider><E2EProvider><ActiveCallProvider><Outlet /><ApprovalRequests /><IncomingCallOverlay /></ActiveCallProvider></E2EProvider></ChatStreamProvider>}>
+          {/* The call screen is full screen like a phone's: no sidebar, no bottom nav. */}
+          <Route path="/calls/:id" element={<RequireFeature feature={['apeluri.manage', 'mesaje.view']} page={t('common:nav.calls')}><CallRoomPage /></RequireFeature>} />
           <Route element={<AppLayout />}>
             <Route path="/accounting" element={<RequireFeature feature="facturi.view" page={t('common:nav.invoices')}><LegacyAccountingTabs><AccountingPage /></LegacyAccountingTabs></RequireFeature>} />
             <Route path="/accounting/invoices/new" element={<RequireFeature feature="facturi.emitere" page={t('common:nav.invoices')}><InvoiceEditorPage /></RequireFeature>} />
@@ -221,7 +223,6 @@ export function App() {
             <Route path="/messages/:id" element={<RequireFeature feature="mesaje.view" page={t('common:nav.messages')}><MessagesPage /></RequireFeature>} />
             <Route path="/calendar" element={<RequireFeature feature="calendar.view" page={t('common:nav.calendar')}><CalendarPage /></RequireFeature>} />
             <Route path="/calls" element={<RequireFeature feature="apeluri.view" page={t('common:nav.calls')}><CallsPage /></RequireFeature>} />
-            <Route path="/calls/:id" element={<RequireFeature feature={['apeluri.manage', 'mesaje.view']} page={t('common:nav.calls')}><CallRoomPage /></RequireFeature>} />
             <Route
               path="/notes"
               element={
