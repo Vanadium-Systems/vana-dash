@@ -18,7 +18,6 @@ const IDENTITIES_KEY = 'email.identities'
 
 export function defaultIdentities(): EmailIdentity[] {
   return [
-    { key: 'stefan', label: 'Stefan', fromAddress: config.emailFromStefan },
     { key: 'contact', label: 'Contact', fromAddress: config.emailFromContact },
     { key: 'noreply', label: 'No-reply', fromAddress: config.emailFromNoreply },
     // outreach may be empty in env: the row stays visible in the UI so it can be filled in there,
@@ -30,6 +29,11 @@ export function defaultIdentities(): EmailIdentity[] {
 export async function getIdentities(): Promise<EmailIdentity[]> {
   const [row] = await db.select().from(dashboardConfig).where(eq(dashboardConfig.key, IDENTITIES_KEY))
   return (row?.value as EmailIdentity[] | undefined) ?? defaultIdentities()
+}
+
+export async function getDefaultIdentityKey(): Promise<string | null> {
+  const identities = await getIdentities()
+  return identities[0]?.key ?? null
 }
 
 export async function resolveFromAddress(from: string): Promise<string> {

@@ -125,12 +125,15 @@ export const emailConfirmExecutors: Record<
   string,
   (input: never, ctx: { conversationId: string; user: SessionUser }) => Promise<unknown>
 > = {
-  // Fără `from` explicit, executorul trimite de pe prima cutie a omului — nu de pe `stefan@`,
-  // care nu e a lui. Cheia aleasă de model e oricum validată de `assertCanSendFrom` în service.
+  // Without an explicit `from`, send from the user's first mailbox or the first configured
+  // identity. The chosen key is validated by `assertCanSendFrom` in the service.
   // Same path as the person's own sends: the delivery gate (unsubscribes, outreach cap) and the
   // 10s undo window, so the email is in Sent with a status like any other.
-  send_email: (input: { to: string; subject: string; body: string; from?: string; templateId?: string }, ctx) =>
-    sendNew(ctx.user, { ...input, to: [input.to], cc: [], from: input.from ?? ctx.user.mailboxes?.[0] ?? 'stefan' }),
+  send_email: async (input: { to: string; subject: string; body: string; from?: string; templateId?: string }, ctx) => {
+    const from = input.from ?? ctx.user.mailboxes?.[0] ?? (await getIdentities())[0]?.key
+    if (!from) throw new Error('No email identity configured')
+    return sendNew(ctx.user, { ...input, to: [input.to], cc: [], from })
+  },
   reply_to_email_thread: (input: { threadId: string; body: string }, ctx) => sendReply(ctx.user, input.threadId, { body: input.body }),
   forward_email: (input: { messageId: string; to: string; extraBody?: string }, ctx) =>
     sendForward(ctx.user, input.messageId, {

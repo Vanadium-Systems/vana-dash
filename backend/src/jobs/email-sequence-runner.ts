@@ -99,7 +99,6 @@ export async function runEmailSequences(options: { inWindow?: boolean } = {}): P
 }
 
 type EnrollmentRow = typeof emailSequenceEnrollments.$inferSelect
-type FromIdentity = 'stefan' | 'contact' | 'outreach'
 
 interface SendGate {
   inWindow: boolean
@@ -160,7 +159,7 @@ async function processDueEnrollments(inWindow: boolean): Promise<number> {
     }
 
     try {
-      if (await advanceEnrollment(enrollment, fromIdentity as FromIdentity, gate)) processed++
+      if (await advanceEnrollment(enrollment, fromIdentity, gate)) processed++
     } catch (err) {
       console.error(`[email-sequence-runner] enrollment ${enrollment.id} eșuat: ${String(err)}`)
     }
@@ -258,7 +257,7 @@ async function taskAssignee(ownerUserId: string | null): Promise<string> {
 }
 
 /** True when it did something this run (sent an email, made a task, closed or skipped a step). */
-async function advanceEnrollment(enrollment: EnrollmentRow, fromIdentity: FromIdentity, gate: SendGate): Promise<boolean> {
+async function advanceEnrollment(enrollment: EnrollmentRow, fromIdentity: string, gate: SendGate): Promise<boolean> {
   const nextStepOrder = enrollment.currentStep + 1
   const step = await stepAt(enrollment.sequenceId, nextStepOrder)
 

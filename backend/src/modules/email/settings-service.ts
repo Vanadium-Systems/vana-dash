@@ -97,21 +97,16 @@ export interface EmailSettings {
 
 
 /**
- * Semnătura fiecărei identități, cu fallback pentru cele fără rând: `stefan` ia semnătura
- * personală, orice altă cutie semnătura de firmă — cea a identității `contact` dacă e salvată,
- * altfel cea din `.env`. Rândul există dar e gol înseamnă „fără semnătură" (o alegere), de
- * aceea `in stored`, nu `stored[key]`.
+ * Signature per identity, falling back to the company signature (`contact` if stored,
+ * otherwise `config.emailSignatureContactText`). An explicit empty string means "no signature",
+ * hence `in stored` rather than truthiness.
  */
 function resolveSignatures(stored: Record<string, string>, identities: EmailIdentity[]): Record<string, string> {
   const companySignature = 'contact' in stored ? (stored['contact'] as string) : config.emailSignatureContactText
   return Object.fromEntries(
     identities.map((identity) => [
       identity.key,
-      identity.key in stored
-        ? (stored[identity.key] as string)
-        : identity.key === 'stefan'
-          ? config.emailSignatureStefanText
-          : companySignature,
+      identity.key in stored ? (stored[identity.key] as string) : companySignature,
     ]),
   )
 }
