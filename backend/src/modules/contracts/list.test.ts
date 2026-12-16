@@ -2,11 +2,12 @@ import { readFile } from 'node:fs/promises'
 import { inArray, sql } from 'drizzle-orm'
 import { afterAll, describe, expect, it } from 'vitest'
 import { db } from '../../shared/db/client.js'
-import { billingClients, contractDocuments, contracts, users } from '../../shared/db/schema/index.js'
+import { billingClients, contractDocuments, contracts, prospects, users } from '../../shared/db/schema/index.js'
 import { listRegistry } from './registry-service.js'
 
 const clientIds: string[] = []
 const scratchContractIds: string[] = []
+const prospectIds: string[] = []
 const tag = `ListQA${Date.now()}`
 
 async function makeClient(suffix: string, values: Partial<typeof billingClients.$inferInsert> = {}) {
@@ -46,6 +47,7 @@ afterAll(async () => {
     await db.delete(billingClients).where(inArray(billingClients.id, clientIds))
   }
   if (scratchContractIds.length) await db.delete(contracts).where(inArray(contracts.id, scratchContractIds))
+  if (prospectIds.length) await db.delete(prospects).where(inArray(prospects.id, prospectIds))
 })
 
 describe('listRegistry', async () => {
@@ -76,6 +78,22 @@ describe('listRegistry', async () => {
     await runBackfill([bare.id])
     const { items } = await listRegistry(me, query)
     expect(items.map((i) => i.counterpartyName)).not.toContain(bare.name)
+  })
+
+  it('narrows to one prospect or billing client, either one when both are given', async () => {
+    const [owner] = await db.select({ id: users.id }).from(users).limit(1)
+    const client = await makeClient('f filter')
+    const [prospect] = await db.insert(prospects).values({ name: `${tag} prospect` }).returning({ id: prospects.id })
+    prospectIds.push(prospect!.id)
+    const values = { category: 'other', counterpartyKind: 'other' as const, counterpartyName: tag, ownerUserId: owner!.id, status: 'draft' as const, origin: 'uploaded' as const }
+    const [onProspect] = await db.insert(contracts).values({ ...values, title: 'on prospect', prospectId: prospect!.id }).returning({ id: contracts.id })
+    const [onClient] = await db.insert(contracts).values({ ...values, title: 'on client', billingClientId: client.id }).returning({ id: contracts.id })
+    scratchContractIds.push(onProspect!.id, onClient!.id)
+
+    const ids = async (extra: object) => (await listRegistry(me, { ...query, q: tag, ...extra })).items.map((i) => i.id).sort()
+    expect(await ids({ prospectId: prospect!.id })).toEqual([onProspect!.id])
+    expect(await ids({ billingClientId: client.id })).toEqual([onClient!.id])
+    expect(await ids({ prospectId: prospect!.id, billingClientId: client.id })).toEqual([onProspect!.id, onClient!.id].sort())
   })
 
   it('treats LIKE wildcards in the search as plain text and paginates', async () => {

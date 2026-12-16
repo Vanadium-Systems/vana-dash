@@ -189,6 +189,15 @@
     }
   },
   "sheet": {
+    "chronology": {
+      "addEmail": "Email",
+      "addInvoice": "Factură",
+      "addTask": "Task",
+      "empty": "Nimic încă.",
+      "invoice": "Factura {{number}}, {{amount}}",
+      "draft": "ciornă",
+      "contract": "Contract: {{title}}"
+    },
     "drawerTitle": "Fișa prospectului",
     "expand": "Extinde",
     "gone": "Prospectul nu mai există.",
@@ -310,6 +319,7 @@
     },
     "tabs": {
       "activity": "Activitate",
+      "chronology": "Cronologie",
       "notes": "Notițe",
       "tasks": "Task-uri",
       "emails": "Emailuri",

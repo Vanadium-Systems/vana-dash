@@ -175,6 +175,15 @@ function Editor({ detail, onReload }: { detail: RecordDetail | null; onReload: (
 
   const clientList = clients.data ?? []
   const selectedClient = clientList.find((c) => c.id === form.billingClientId)
+
+  // "+ Invoice" from a client's file arrives with ?client=<billing client id>; a new document picks it once.
+  const prefillClient = useRef(detail ? null : search.get('client'))
+  useEffect(() => {
+    const wanted = prefillClient.current ? clientList.find((c) => c.id === prefillClient.current) : undefined
+    if (!wanted) return
+    prefillClient.current = null
+    pickClient(wanted)
+  })
   const canClients = can('facturi.clienti')
 
   const templates = useQuery({

@@ -1,6 +1,6 @@
-import { and, eq, isNull, sql, type SQL } from 'drizzle-orm'
+import { and, eq, inArray, isNull, sql, type SQL } from 'drizzle-orm'
 import { db } from '../db/client.js'
-import { prospectCollaborators, prospects, users } from '../db/schema/index.js'
+import { prospectCollaborators, prospectContactPoints, prospects, users } from '../db/schema/index.js'
 import type { SessionUser } from './session.js'
 
 // Who sees and who edits a prospect. Every read of prospects (list, sheet, timeline, Ctrl K, the
@@ -68,6 +68,24 @@ export async function findVisibleProspect(me: Pick<SessionUser, 'id' | 'features
     .from(prospects)
     .where(and(eq(prospects.id, id), isNull(prospects.deletedAt), visibleProspectsWhere(me)))
   return row
+}
+
+/** The prospects I may see that have a live email contact point on one of these addresses (a thread's participants). */
+export async function findVisibleProspectsByAddresses(me: Pick<SessionUser, 'id' | 'features'>, addresses: string[]) {
+  if (!me.features.includes('clienti.view') || addresses.length === 0) return []
+  return db
+    .selectDistinct({ id: prospects.id, name: prospects.name })
+    .from(prospects)
+    .innerJoin(prospectContactPoints, eq(prospectContactPoints.prospectId, prospects.id))
+    .where(
+      and(
+        isNull(prospects.deletedAt),
+        visibleProspectsWhere(me),
+        eq(prospectContactPoints.kind, 'email'),
+        isNull(prospectContactPoints.deletedAt),
+        inArray(prospectContactPoints.valueNormalized, addresses.map((a) => a.trim().toLowerCase())),
+      ),
+    )
 }
 
 export class ProspectNotYoursError extends Error {

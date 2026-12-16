@@ -15,6 +15,7 @@ import { usePageActions } from '@/shared/lib/page-actions'
 import { AddToListDialog } from '../lists/AddToListDialog'
 import { useStatuses } from '../prospects/use-prospect-data'
 import { ActivityTab } from './ActivityTab'
+import { ChronologyTab } from './ChronologyTab'
 import { DiscussedTab } from './DiscussedTab'
 import { NextStep } from './NextStep'
 import { NotesTab } from './NotesTab'
@@ -35,7 +36,7 @@ import { useNotes, useTasks, useTimeline, useWrite } from './use-sheet'
 import { useVoiceNotes } from './voice/voice-api'
 import { useTeamActions } from './use-team-actions'
 
-type TabKey = 'activity' | 'notes' | 'tasks' | 'emails' | 'calls' | 'discussed'
+type TabKey = 'activity' | 'chronology' | 'notes' | 'tasks' | 'emails' | 'calls' | 'discussed'
 
 export function SheetBody({ sheet }: { sheet: ProspectSheet }) {
   const navigate = useNavigate()
@@ -52,6 +53,7 @@ export function SheetBody({ sheet }: { sheet: ProspectSheet }) {
 
   const [tab, setTab] = useState<TabKey>('activity')
   const [scheduleOpen, setScheduleOpen] = useState(false)
+  const [scheduleAsTask, setScheduleAsTask] = useState(false)
   const [meetOpen, setMeetOpen] = useState(false)
   const [callOpen, setCallOpen] = useState(false)
   const [transferOpen, setTransferOpen] = useState(false)
@@ -120,6 +122,7 @@ export function SheetBody({ sheet }: { sheet: ProspectSheet }) {
   }
   const tabs: Array<{ key: TabKey; label: string; count?: string; show: boolean }> = [
     { key: 'activity', label: t('clients:sheet.tabs.activity'), show: true },
+    { key: 'chronology', label: t('clients:sheet.tabs.chronology'), show: true },
     { key: 'notes', label: t('clients:sheet.tabs.notes'), count: String((notes.data?.length ?? 0) + (voices.data?.length ?? 0)), show: true },
     { key: 'tasks', label: t('clients:sheet.tabs.tasks'), count: String(tasks.data?.filter(isOpenTask).length ?? 0), show: true },
     { key: 'emails', label: t('clients:sheet.tabs.emails'), count: countOf('email'), show: true },
@@ -170,6 +173,16 @@ export function SheetBody({ sheet }: { sheet: ProspectSheet }) {
               <TabsContent value="activity" className="pt-4">
                 <ActivityTab prospectId={sheet.id} kinds={null} />
               </TabsContent>
+              <TabsContent value="chronology" className="pt-4">
+                <ChronologyTab
+                  sheet={sheet}
+                  onWrite={email ? () => contact('write', email.value) : null}
+                  onTask={() => {
+                    setScheduleAsTask(true)
+                    setScheduleOpen(true)
+                  }}
+                />
+              </TabsContent>
               <TabsContent value="notes" className="pt-4">
                 <NotesTab prospectId={sheet.id} />
               </TabsContent>
@@ -195,7 +208,15 @@ export function SheetBody({ sheet }: { sheet: ProspectSheet }) {
         </div>
       </div>
 
-      <ScheduleDialog sheet={sheet} open={scheduleOpen} onOpenChange={setScheduleOpen} />
+      <ScheduleDialog
+        sheet={sheet}
+        open={scheduleOpen}
+        onOpenChange={(open) => {
+          setScheduleOpen(open)
+          if (!open) setScheduleAsTask(false)
+        }}
+        defaultKind={scheduleAsTask ? 'task' : 'call'}
+      />
       <MeetDialog prospectId={sheet.id} prospectName={sheet.name} task={null} open={meetOpen} onOpenChange={setMeetOpen} />
       {can('apeluri.manage') ? <NewCallDialog open={callOpen} onOpenChange={setCallOpen} prospect={{ id: sheet.id, name: sheet.name }} /> : null}
       <TransferDialog sheet={sheet} open={transferOpen} onOpenChange={setTransferOpen} />

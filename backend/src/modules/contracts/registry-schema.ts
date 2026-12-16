@@ -13,6 +13,9 @@ export const RegistryQuerySchema = z.object({
   status: commaList([...CONTRACT_STATUSES]).optional(),
   category: z.string().trim().max(60).optional(),
   kind: z.enum(CONTRACT_COUNTERPARTY_KINDS).optional(),
+  // Both set = either one (a prospect that became a billing client keeps its older contracts on the prospect id).
+  prospectId: z.string().uuid().optional(),
+  billingClientId: z.string().uuid().optional(),
   page: z.coerce.number().int().min(1).default(1),
   pageSize: z.coerce.number().int().refine((n) => [10, 25, 50].includes(n)).default(25),
 })

@@ -17,6 +17,7 @@ import {
   InvoiceUpdateSchema,
   PlatformIdParamsSchema,
   PlatformTemplateIdParamsSchema,
+  InvoiceListQuerySchema,
   ProformaListQuerySchema,
   SequenceKeyQuerySchema,
   SequenceUpdateSchema,
@@ -187,8 +188,8 @@ export async function invoicingRoutes(app: FastifyInstance) {
 
   // ── Facturi ────────────────────────────────────────────────────────────────
 
-  server.get('/api/invoicing/invoices', { preHandler: [app.authenticate] }, async () => {
-    return { success: true, data: await service.listInvoices() }
+  server.get('/api/invoicing/invoices', { preHandler: [app.authenticate], schema: { querystring: InvoiceListQuerySchema } }, async (req) => {
+    return { success: true, data: await service.listInvoices(req.query.billingClientId) }
   })
 
   server.post(

@@ -90,7 +90,22 @@ function DayPreview({ date, time, title }: { date: string; time: string; title: 
   )
 }
 
-export function ScheduleDialog({ sheet, open, onOpenChange, defaultKind = 'call' }: { sheet: ProspectSheet; open: boolean; onOpenChange: (open: boolean) => void; defaultKind?: Kind }) {
+export function ScheduleDialog({
+  sheet,
+  open,
+  onOpenChange,
+  defaultKind = 'call',
+  initialTitle,
+  initialDescription,
+}: {
+  sheet: ProspectSheet
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  defaultKind?: Kind
+  /** A title the caller already knows (an email's subject); it stays when the type changes. */
+  initialTitle?: string
+  initialDescription?: string
+}) {
   const { session, can } = useMe()
   const write = useWrite()
   const assignees = useAssignees().data ?? []
@@ -116,20 +131,21 @@ export function ScheduleDialog({ sheet, open, onOpenChange, defaultKind = 'call'
     if (!open) return
     setKind(defaultKind)
     setTitleTouched(false)
-    setDescription('')
+    if (initialTitle) setTitle(initialTitle)
+    setDescription(initialDescription ?? '')
     setDate(companyDay(new Date(), zone, 1))
     setTime('10:00')
     setPriority('medium')
     setAssigneeUserId(meId)
     setPersonId('')
     setError(null)
-  }, [open, defaultKind, meId, zone])
+  }, [open, defaultKind, initialTitle, initialDescription, meId, zone])
 
   // The title follows the type until the person writes their own.
   useEffect(() => {
-    if (!titleTouched) setTitle(t(TITLE_FOR[kind], { name: sheet.name }))
+    if (!titleTouched && !initialTitle) setTitle(t(TITLE_FOR[kind], { name: sheet.name }))
     setAddToCalendar(kind === 'call' || kind === 'meeting')
-  }, [kind, titleTouched, sheet.name])
+  }, [kind, titleTouched, initialTitle, sheet.name])
 
   const submit = async () => {
     if (!title.trim()) return setError(t('clients:sheet.schedule.titleRequired'))

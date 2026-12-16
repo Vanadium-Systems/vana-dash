@@ -180,6 +180,15 @@
     }
   },
   "sheet": {
+    "chronology": {
+      "addEmail": "Email",
+      "addInvoice": "Invoice",
+      "addTask": "Task",
+      "empty": "Nothing yet.",
+      "invoice": "Invoice {{number}}, {{amount}}",
+      "draft": "draft",
+      "contract": "Contract: {{title}}"
+    },
     "drawerTitle": "Prospect sheet",
     "expand": "Expand",
     "gone": "This prospect no longer exists.",
@@ -298,6 +307,7 @@
     },
     "tabs": {
       "activity": "Activity",
+      "chronology": "Timeline",
       "notes": "Notes",
       "tasks": "Tasks",
       "emails": "Emails",
