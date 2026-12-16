@@ -27,6 +27,7 @@ import {
 import { loadSessionUser, DEFAULT_NOTIFICATION_PREFS, type SessionUser } from '../../shared/lib/session.js'
 import { AcceptInviteSchema, ChangePasswordSchema, ConfirmPasswordSchema, SessionFamilyParamsSchema, ForgotPasswordSchema, LoginBodySchema, PatchMeSchema, ResetPasswordSchema } from './schema.js'
 import { isDemoInstall, verifyCredentials } from './service.js'
+import { getMeBadges } from './badges.js'
 import { getOwnerTenantId, runAsTenant, withRlsBypass } from '../../shared/lib/tenancy.js'
 
 export const SESSION_COOKIE = 'vana_session'
@@ -236,6 +237,11 @@ export async function authRoutes(app: FastifyInstance) {
     await asHome(req.me, () => revokeUserSessions(req.me.id, 'logout', req.session?.familyId))
     return reply.send({ success: true })
   })
+
+  server.get('/api/me/badges', { preHandler: [app.authenticate] }, async (req) => ({
+    success: true,
+    data: await getMeBadges(req.me),
+  }))
 
   server.get(
     '/api/auth/me',

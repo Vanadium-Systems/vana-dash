@@ -705,6 +705,7 @@ const KNOWN_PREFIXES: Array<{
   { prefix: '/api/auth/refresh', kind: 'public' },
   { prefix: '/api/auth/confirm-password', kind: 'self' },
   { prefix: '/api/me/sessions', kind: 'self' },
+  { prefix: '/api/me/badges', kind: 'self', methods: 'read' },
   { prefix: '/api/push', kind: 'self' },
   { prefix: '/api/settings/nav-layout', kind: 'self' },
   // Personal home layout; the company-wide one (`/company`) is gated by `echipa.administrare`.
