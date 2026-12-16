@@ -1,4 +1,4 @@
-import { Check, CheckCheck, ChevronDown, Clock, Copy, Forward, Info, Loader2, Paperclip, Pencil, Play, Reply, RotateCw, Trash2 } from 'lucide-react'
+import { Check, CheckCheck, ChevronDown, Clock, Copy, Forward, Info, ListPlus, Loader2, Paperclip, Pencil, Play, Reply, RotateCw, Trash2 } from 'lucide-react'
 import { forwardRef, useRef, useState, type ReactNode } from 'react'
 import { RefCard } from '@/shared/components/entity-cards/RefCard'
 import { FileTypeIcon } from '@/shared/components/FileTypeIcon'
@@ -71,6 +71,7 @@ export interface BubbleActions {
   onReact: (emoji: string) => void
   onCopy: () => void
   onForward: () => void
+  onCreateTask?: () => void
   onEditStart: () => void
   onEditSave: (body: string) => void
   onEditCancel: () => void
@@ -141,6 +142,7 @@ export const MessageBubble = forwardRef<
 
   const mentionsMe = !own && Boolean(message.mentions?.includes(meId))
   const canForward = Boolean(message.body) || attachments.length > 0
+  const canCreateTask = Boolean(actions.onCreateTask) && Boolean(message.body) && (!message.e2e || message.e2e === 'ready')
 
   const menuItems = (
     <>
@@ -160,6 +162,12 @@ export const MessageBubble = forwardRef<
         <DropdownMenuItem onClick={actions.onForward}>
           <Forward className="h-4 w-4" aria-hidden="true" />
           {t('messages:actions.forward')}
+        </DropdownMenuItem>
+      ) : null}
+      {canCreateTask ? (
+        <DropdownMenuItem onClick={() => actions.onCreateTask?.()}>
+          <ListPlus className="h-4 w-4" aria-hidden="true" />
+          {t('messages:actions.createTask')}
         </DropdownMenuItem>
       ) : null}
       {own ? (
@@ -398,6 +406,9 @@ export const MessageBubble = forwardRef<
         <SheetItem icon={Reply} label={t('messages:actions.reply')} onClick={() => (setSheetOpen(false), actions.onReply())} />
         {message.body ? <SheetItem icon={Copy} label={t('messages:actions.copy')} onClick={() => (setSheetOpen(false), actions.onCopy())} /> : null}
         {canForward ? <SheetItem icon={Forward} label={t('messages:actions.forward')} onClick={() => (setSheetOpen(false), actions.onForward())} /> : null}
+        {canCreateTask ? (
+          <SheetItem icon={ListPlus} label={t('messages:actions.createTask')} onClick={() => (setSheetOpen(false), actions.onCreateTask?.())} />
+        ) : null}
         {own && message.body ? <SheetItem icon={Pencil} label={t('common:actions.edit')} onClick={() => (setSheetOpen(false), actions.onEditStart())} /> : null}
         {own && !message.pending ? <SheetItem icon={Info} label={t('messages:info.open')} onClick={() => (setSheetOpen(false), actions.onInfo())} /> : null}
         {own ? <SheetItem icon={Trash2} label={t('common:actions.delete')} destructive onClick={() => (setSheetOpen(false), actions.onDelete())} /> : null}

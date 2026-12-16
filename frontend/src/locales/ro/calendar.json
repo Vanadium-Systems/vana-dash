@@ -280,7 +280,12 @@
     "notFound": "Evenimentul nu mai există sau nu e în perioada asta",
     "reminders_one": "{{count}} notificare",
     "reminders_few": "{{count}} notificări",
-    "reminders_other": "{{count}} de notificări"
+    "reminders_other": "{{count}} de notificări",
+    "startCall": "Pornește apel",
+    "quickNote": "Notiță rapidă",
+    "quickNotePlaceholder": "Scrie o notiță despre acest eveniment...",
+    "quickNoteSave": "Salvează notița",
+    "quickNoteSaved": "Notiță salvată"
   },
   "reminders": {
     "label": "Notificări",

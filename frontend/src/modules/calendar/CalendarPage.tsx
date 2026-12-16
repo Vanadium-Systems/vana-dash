@@ -128,6 +128,8 @@ export function CalendarPage() {
   const { view, anchor } = url
   const canWrite = can('calendar.editare')
   const canBookings = can('calendar.programari')
+  const canStartCall = can('apeluri.manage')
+  const canQuickNote = can('notite.view')
   const bookingSettings = useBookingSettings(canBookings)
   const bookingBlocks = useBookingBlocks(canBookings)
   const bookings = useBookings(canBookings)
@@ -525,6 +527,31 @@ export function CalendarPage() {
         .sort((a, b) => Number(b.allDay) - Number(a.allDay) || a.occurrenceStart.localeCompare(b.occurrenceStart))
     : []
 
+  const startCall = useMutation({
+    mutationFn: (occ: CalendarOccurrence) =>
+      api.post<{ id: string }>('/api/calls', {
+        title: occ.title,
+        kind: 'video',
+        expiresInHours: 4,
+      }),
+    onSuccess: (call) => {
+      void queryClient.invalidateQueries({ queryKey: ['calls'] })
+      closeRead()
+      navigate(`/calls/${call.id}`)
+    },
+    onError: (err: Error) => toastError(err),
+  })
+
+  const saveQuickNote = useMutation({
+    mutationFn: ({ occ, body }: { occ: CalendarOccurrence; body: string }) =>
+      api.post('/api/notes', { title: occ.title, body }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['notes'] })
+      toast.success(t('calendar:read.quickNoteSaved'))
+    },
+    onError: (err: Error) => toastError(err),
+  })
+
   return (
     <div className="space-y-4">
       {/* Header (C20, C29): the period is the title; the actions wrap under it before it gets cut. */}
@@ -711,6 +738,14 @@ export function CalendarPage() {
             canEdit={canEditOccurrence(openOcc) && canWrite}
             canDuplicate={canWrite}
             canShare={canShare}
+            canStartCall={canStartCall}
+            startingCall={startCall.isPending}
+            canQuickNote={canQuickNote}
+            savingNote={saveQuickNote.isPending}
+            onStartCall={() => startCall.mutate(openOcc)}
+            onSaveQuickNote={async (body) => {
+              await saveQuickNote.mutateAsync({ occ: openOcc, body })
+            }}
             onEdit={() => {
               closeRead()
               openForm(openOcc)

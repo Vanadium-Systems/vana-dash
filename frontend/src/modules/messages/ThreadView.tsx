@@ -10,6 +10,7 @@ import { Button } from '@/shared/components/ui/button'
 import { Skeleton } from '@/shared/components/ui/skeleton'
 import { useChatTyping } from '@/shared/hooks/use-chat'
 import { useHotkeys } from '@/shared/hooks/use-hotkeys'
+import { useMe } from '@/shared/hooks/use-me'
 import { useUrlState } from '@/shared/hooks/use-url-state'
 import { api } from '@/shared/lib/api'
 import { t } from '@/shared/lib/i18n'
@@ -17,6 +18,7 @@ import { motionLevel } from '@/shared/lib/motion'
 import type { ChatConversation, ChatMessage, ChatMessageRef, ChatReceipt, ChatReplyPreview } from '@/shared/lib/types'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { Composer, type ComposerHandle } from './Composer'
+import { CreateTaskFromMessageDialog } from './CreateTaskFromMessageDialog'
 import { ForwardDialog } from './ForwardDialog'
 import { ChatAvatar } from './ChatAvatar'
 import { ConversationPanel } from './ConversationPanel'
@@ -53,6 +55,8 @@ export function ThreadView({ conversation, meId, onBack, drafts }: { conversatio
   const e2e = useE2E()
   const [startingCall, setStartingCall] = useState(false)
   const { status } = useChatStream()
+  const { can } = useMe()
+  const canCreateTask = can('clienti.prospectare')
   const typingByConversation = useChatTyping()
   const [panel, setPanel] = useUrlState('panel')
   const scrollRef = useRef<HTMLDivElement>(null)
@@ -68,6 +72,7 @@ export function ThreadView({ conversation, meId, onBack, drafts }: { conversatio
   const [editingId, setEditingId] = useState<string | null>(null)
   const [infoFor, setInfoFor] = useState<string | null>(null)
   const [forwarding, setForwarding] = useState<ThreadRow | null>(null)
+  const [taskFor, setTaskFor] = useState<ThreadRow | null>(null)
   const [focusedId, setFocusedId] = useState<string | null>(null)
   const [highlightId, setHighlightId] = useState<string | null>(null)
   const [hiddenIds, setHiddenIds] = useState<Set<string>>(new Set())
@@ -594,6 +599,7 @@ export function ThreadView({ conversation, meId, onBack, drafts }: { conversatio
                             onReact: (emoji) => react(row, emoji),
                             onCopy: () => copy(row),
                             onForward: () => setForwarding(row),
+                            onCreateTask: canCreateTask ? () => setTaskFor(row) : undefined,
                             onEditStart: () => row.id && setEditingId(row.id),
                             onInfo: () => setInfoFor(row.createdAt),
                             onEditSave: (body) => {
@@ -655,6 +661,7 @@ export function ThreadView({ conversation, meId, onBack, drafts }: { conversatio
         <MessageInfoDialog createdAt={infoFor} members={conversation.members} receipts={thread.receipts} meId={meId} onClose={() => setInfoFor(null)} />
       ) : null}
       {forwarding ? <ForwardDialog message={forwarding} meId={meId} onClose={() => setForwarding(null)} /> : null}
+      <CreateTaskFromMessageDialog message={taskFor} onClose={() => setTaskFor(null)} />
       {viewing ? <AttachmentViewer attachment={viewing} onClose={() => setViewing(null)} /> : null}
 
       <ConversationPanel

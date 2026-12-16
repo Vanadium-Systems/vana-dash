@@ -5,7 +5,7 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/shared/components/ui/dropdown-menu'
 import { Field } from '@/shared/components/ui/field'
 import { Input } from '@/shared/components/ui/input'
-import { formatDateTime } from '@/shared/lib/format'
+import { companyTimeZone, formatDateTime } from '@/shared/lib/format'
 import { t } from '@/shared/lib/i18n'
 import { toDatetimeLocalValue } from '@/modules/calendar/date-utils'
 
@@ -14,19 +14,54 @@ export interface SnoozeOption {
   at: Date
 }
 
-/** Gmail's choices: later today (18:00, only before 17:00), tomorrow 08:00, next Monday 08:00. */
-export function snoozeOptions(now: Date): SnoozeOption[] {
-  const at = (daysAhead: number, hour: number) => {
-    const date = new Date(now)
-    date.setDate(date.getDate() + daysAhead)
-    date.setHours(hour, 0, 0, 0)
-    return date
+function zoneParts(date: Date, timeZone: string) {
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat('en-US', {
+      timeZone,
+      hourCycle: 'h23',
+      year: 'numeric',
+      month: 'numeric',
+      day: 'numeric',
+      hour: 'numeric',
+      minute: 'numeric',
+      second: 'numeric',
+    })
+      .formatToParts(date)
+      .map((part) => [part.type, Number(part.value)]),
+  )
+  return {
+    year: parts.year!,
+    month: parts.month!,
+    day: parts.day!,
+    hour: parts.hour!,
+    minute: parts.minute!,
+    second: parts.second!,
   }
-  const untilMonday = ((8 - now.getDay()) % 7) || 7
+}
+
+function zoneOffsetMs(ms: number, timeZone: string): number {
+  const p = zoneParts(new Date(ms), timeZone)
+  const wallAsUtc = Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second)
+  return wallAsUtc - Math.floor(ms / 1000) * 1000
+}
+
+/** Wall-clock `hour:00` in `timeZone`, `daysAhead` calendar days after `now`'s date in `timeZone`. */
+function zonedAt(now: Date, daysAhead: number, hour: number, timeZone: string): Date {
+  const p = zoneParts(now, timeZone)
+  const wallAsUtc = Date.UTC(p.year, p.month - 1, p.day + daysAhead, hour, 0, 0, 0)
+  const first = wallAsUtc - zoneOffsetMs(wallAsUtc, timeZone)
+  return new Date(wallAsUtc - zoneOffsetMs(first, timeZone))
+}
+
+/** Ready snooze choices in the company time zone: later today (18:00, before 17:00), tomorrow 09:00, next Monday 09:00. */
+export function snoozeOptions(now: Date, timeZone: string = companyTimeZone()): SnoozeOption[] {
+  const p = zoneParts(now, timeZone)
+  const dayOfWeek = new Date(Date.UTC(p.year, p.month - 1, p.day)).getUTCDay()
+  const untilMonday = ((8 - dayOfWeek) % 7) || 7
   const options: SnoozeOption[] = []
-  if (now.getHours() < 17) options.push({ key: 'laterToday', at: at(0, 18) })
-  options.push({ key: 'tomorrow', at: at(1, 8) })
-  options.push({ key: 'nextWeek', at: at(untilMonday, 8) })
+  if (p.hour < 17) options.push({ key: 'laterToday', at: zonedAt(now, 0, 18, timeZone) })
+  options.push({ key: 'tomorrow', at: zonedAt(now, 1, 9, timeZone) })
+  options.push({ key: 'nextWeek', at: zonedAt(now, untilMonday, 9, timeZone) })
   return options
 }
 
