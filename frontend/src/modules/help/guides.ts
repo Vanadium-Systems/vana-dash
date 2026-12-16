@@ -67,6 +67,10 @@ const SOURCES: GuideSource[] = [
         ro: 'La o plată primită apare un mesaj, iar pe telefon vibrează. Sunetul e oprit; îl pornești din Profilul meu, la „Sunet la o plată primită”.',
         en: 'When a payment arrives you get a message, and the phone vibrates. The sound is off; turn it on in My profile, under “Sound on a received payment”.',
       },
+      {
+        ro: 'Cardul „Azi” strânge ce e de făcut azi: facturi scadente, task-uri, programări, emailuri fără răspuns. Task-urile le bifezi chiar de acolo, fără să deschizi altă pagină. Ctrl K arată și el task-urile tale de azi.',
+        en: 'The “Today” card gathers what is due today: invoices, tasks, bookings, emails without a reply. Tick tasks right there, without opening another page. Ctrl K also lists your tasks for today.',
+      },
     ],
   },
   {
@@ -234,6 +238,10 @@ const SOURCES: GuideSource[] = [
         ro: 'La final, „Încheie pentru toți” scoate pe toată lumea din apel, iar linkul nu mai merge.',
         en: 'When you are done, “End for everyone” takes everyone out of the call and the link stops working.',
       },
+      {
+        ro: 'Apelul se deschide pe tot ecranul, ca la telefon. Jos sunt butoane rotunde: Mai mult, difuzor, cameră, microfon și închidere. „Încheie pentru toți” și partajarea ecranului sunt în „Mai mult”.',
+        en: 'The call opens full screen, like on a phone. Round buttons at the bottom: More, speaker, camera, microphone and hang up. “End for everyone” and screen sharing are under “More”.',
+      },
     ],
   },
   {
@@ -304,6 +312,10 @@ const SOURCES: GuideSource[] = [
       {
         ro: 'Un fir, sau doar un pasaj selectat din el, se trimite unui coleg cu „Trimite în Mesaje”.',
         en: 'A thread, or just a passage selected in it, goes to a colleague with “Send to Messages”.',
+      },
+      {
+        ro: 'Pe telefon, glisarea spre stânga pe un mesaj îl arhivează, iar spre dreapta îl amână până mâine. La acțiunile în masă vezi progresul și, la final, rezultatul. Un email trimis în masă pleacă simplu, ca unul personal.',
+        en: 'On a phone, swiping a message left archives it and swiping right snoozes it until tomorrow. Bulk actions show progress and, at the end, the result. A bulk email goes out plain, like a personal one.',
       },
     ],
   },
@@ -517,6 +529,18 @@ const SOURCES: GuideSource[] = [
         ro: 'Câte notificări primești se alege în Profilul meu, la Notificări.',
         en: 'How many notifications you get is set in My profile, under Notifications.',
       },
+      {
+        ro: 'Notă vocală: ține apăsat pe microfon și vorbește. Glisează spre stânga ca să anulezi sau în sus ca să blochezi înregistrarea. La redare alegi viteza 1×, 1,5× sau 2×.',
+        en: 'Voice note: hold the microphone and speak. Slide left to cancel or up to lock the recording. When playing, pick the speed 1×, 1.5× or 2×.',
+      },
+      {
+        ro: 'Căutarea de sus merge în toate conversațiile, pe dispozitivul tău. Un mesaj se redirecționează din meniul lui. În grupuri, @ și un nume pomenește un coleg. Ciorna fiecărei conversații se păstrează.',
+        en: 'The search at the top covers all conversations, on your device. A message is forwarded from its menu. In groups, @ and a name mentions a colleague. The draft of each conversation is kept.',
+      },
+      {
+        ro: 'Un mesaj netrimis pentru că a căzut netul se retrimite singur când revine conexiunea. Dacă lipsește o cheie ca să citești un mesaj, aplicația o cere din nou automat.',
+        en: 'A message that did not go out because the connection dropped is sent again on its own when it returns. If a key is missing to read a message, the app asks for it again automatically.',
+      },
     ],
   },
   {
@@ -594,6 +618,10 @@ const SOURCES: GuideSource[] = [
       {
         ro: 'Ca să-ți vadă cineva calendarul, deschide meniul ⋯ de lângă „Eveniment nou”, apasă „Partajează” și alege „Vede” sau „Editează”. Tot acolo sunt și Programările.',
         en: 'For someone to see your calendar, open the ⋯ menu next to “New event”, press “Share” and pick “Can view” or “Can edit”. Bookings are in the same menu.',
+      },
+      {
+        ro: 'Pagina de rezervare arată ora în fusul vizitatorului. Pentru site-ul tău, widget-ul de rezervare se pune inline, în fereastră sau ca buton plutitor, cu tokenul din Setări programări.',
+        en: 'The booking page shows the time in the visitor’s time zone. For your website, the booking widget goes inline, in a window or as a floating button, using the token from Booking settings.',
       },
     ],
   },
@@ -750,6 +778,10 @@ const SOURCES: GuideSource[] = [
       {
         ro: 'Din meniul rândului, „Trimite în Mesaje” dă prospectul unui coleg. „Arhivează” îl ascunde doar din lista ta; îl găsești cu „Arată arhivate”.',
         en: 'From the row menu, “Send to Messages” passes the prospect to a colleague. “Archive” hides it only from your list; find it again with “Show archived”.',
+      },
+      {
+        ro: 'Filtrul, căutarea și pagina în care ești rămân când apeși Înapoi și se văd și în link, deci îl poți trimite unui coleg.',
+        en: 'The filter, the search and the page you are on stay when you press Back and are also in the link, so you can send it to a colleague.',
       },
     ],
   },
@@ -1108,6 +1140,10 @@ const SOURCES: GuideSource[] = [
       {
         ro: 'Apasă „Testează conexiunea” ca să verifici imediat că serverul răspunde cu cheile salvate.',
         en: 'Click “Test connection” to verify that LiveKit Cloud responds using the configured credentials.',
+      },
+      {
+        ro: 'În aplicația Android, cardul „Verifică telefonul” arată dacă permisiunile pentru apeluri sunt date și te duce să le repari.',
+        en: 'In the Android app, the “Check the phone” card shows whether the call permissions are granted and takes you to fix them.',
       },
     ],
   },

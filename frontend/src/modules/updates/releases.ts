@@ -25,6 +25,18 @@ export interface Release {
 
 const SOURCES: ReleaseSource[] = [
   {
+    publishedAt: '2026-12-17T08:00:00+02:00',
+    title: {
+      ro: 'Tema întunecată nouă, apeluri pe tot ecranul, note vocale și un card „Azi”',
+      en: 'New dark theme, full-screen calls, voice notes and a “Today” card',
+    },
+    body: {
+      ro: 'Tema întunecată e acum negru-gri, nu bleumarin. Pe telefon, meniul „Mai mult” e opac, navigarea e instantanee, apăsările răspund vizual, lista rămâne unde era când apeși Înapoi, iar aplicația pornește mai repede. Apelurile se deschid pe tot ecranul, cu butoane rotunde jos; „Încheie pentru toți” și partajarea ecranului sunt în „Mai mult”. În Mesaje ai note vocale (ține apăsat pe microfon, glisează stânga ca să anulezi, în sus ca să blochezi, viteză 1×, 1,5× sau 2×), căutare în toate conversațiile, redirecționare, @mențiuni în grupuri și ciorne păstrate pe conversație; mesajele netrimise pleacă singure când revine netul, iar cheile lipsă se cer din nou automat. Acasă are cardul „Azi” (facturi scadente, task-uri, programări, emailuri fără răspuns) și task-urile se bifează de acolo; Ctrl K arată task-urile tale de azi. În Email, glisarea stânga arhivează, dreapta amână până mâine, acțiunile în masă arată progres și rezultat, iar emailurile în masă pleacă simplu, ca unul personal. La Clienți, filtrul, căutarea și pagina rămân la Înapoi și în link. Pagina de rezervare arată ora în fusul vizitatorului, iar pentru site există un widget de rezervare (inline, fereastră sau buton plutitor) cu token din Setări programări. În aplicația Android, Setările au cardul „Verifică telefonul”. În Asistent, acțiunile pe email cerute printr-un token (mută, trimite, blochează) așteaptă aprobarea ta, iar diagnosticele noi sunt doar de citit.',
+      en: 'The dark theme is now black-gray instead of navy. On the phone, the “More” menu is opaque, navigation is instant, taps respond visually, the list stays where it was when you press Back, and the app starts faster. Calls open full screen, with round buttons at the bottom; “End for everyone” and screen sharing are under “More”. Messages gets voice notes (hold the microphone, slide left to cancel, up to lock, speed 1×, 1.5× or 2×), search across all conversations, forwarding, @mentions in groups and drafts kept per conversation; unsent messages go out on their own when the connection returns, and missing keys are requested again automatically. Home has a “Today” card (invoices due, tasks, bookings, emails without a reply) and tasks can be ticked there; Ctrl K lists your tasks for today. In Email, swiping left archives, swiping right snoozes until tomorrow, bulk actions show progress and result, and bulk emails go out plain, like a personal one. In Clients, the filter, the search and the page stay on Back and in the link. The booking page shows the time in the visitor’s time zone, and there is a booking widget for your site (inline, window or floating button) with a token from Booking settings. In the Android app, Settings has a “Check the phone” card. In the Assistant, email actions requested through a token (move, send, block) wait for your approval, and the new diagnostics are read-only.',
+    },
+    features: [],
+  },
+  {
     publishedAt: '2026-11-28T17:00:00+02:00',
     title: {
       ro: 'Notificarea de secvență oprită deschide secvența',
