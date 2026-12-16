@@ -10,7 +10,7 @@ vi.mock('../../shared/lib/email.js', () => ({ sendEmail: vi.fn(async () => {}) }
 
 import { buildServer } from '../../app.js'
 import { db } from '../../shared/db/client.js'
-import { apiTokens, auditLog, prospectPeople, prospects, roles, users } from '../../shared/db/schema/index.js'
+import { apiTokens, assistantPendingActions, auditLog, emailMessages, emailThreads, prospectPeople, prospects, roles, users } from '../../shared/db/schema/index.js'
 import { sessionToken } from '../../shared/testing/session-token.js'
 
 const app = await buildServer()
@@ -36,7 +36,7 @@ async function createPerson(label: string, features: string[]) {
   return { person: person!, cookie: await sessionToken(app, person!.id, person!.sessionVersion) }
 }
 
-const owner = await createPerson('owner', ['clienti.view', 'clienti.prospectare', 'alerte.view', 'echipa.tokenuri', 'asistent.view'])
+const owner = await createPerson('owner', ['clienti.view', 'clienti.prospectare', 'alerte.view', 'echipa.tokenuri', 'asistent.view', 'email.view'])
 
 async function mint(name: string, features?: string[]) {
   const res = await app.inject({
@@ -52,6 +52,8 @@ async function mint(name: string, features?: string[]) {
 const viewToken = await mint('mcp-view', ['clienti.view'])
 const alertsToken = await mint('mcp-alerts', ['alerte.view'])
 const writeToken = await mint('mcp-write', ['clienti.view', 'clienti.prospectare'])
+const emailToken = await mint('mcp-email', ['email.view'])
+const otherEmailToken = await mint('mcp-email-other', ['email.view'])
 const assistantToken = await mint('mcp-assistant', ['asistent.view'])
 
 afterAll(async () => {
@@ -127,6 +129,76 @@ describe('mcp endpoint', () => {
       })
       expect(res.statusCode).toBe(403)
       expect(res.json().error.code).toBe('TOKEN_NOT_ALLOWED')
+    }
+  })
+
+  it('creates a proposal and exposes its status only to the same token', async () => {
+    expect(await toolNames(emailToken)).toContain('move_email')
+    const deniedNames = await toolNames(viewToken)
+    expect(deniedNames).not.toContain('move_email')
+    expect(deniedNames).not.toContain('proposal_status')
+    const args = { message_id: '00000000-0000-4000-8000-000000000001', folder: 'archive' }
+    const denied = await rpc('tools/call', { name: 'move_email', arguments: args }, withToken(viewToken))
+    expect(denied.json().error ?? denied.json().result?.isError).toBeTruthy()
+    const created = await rpc('tools/call', { name: 'move_email', arguments: args }, withToken(emailToken))
+    expect(created.json().result.isError).toBeFalsy()
+    const proposal = JSON.parse(created.json().result.content[0].text)
+    expect(proposal).toEqual({ status: 'pending_approval', id: expect.any(String), expiresAt: expect.any(String), approvalUrl: '/assistant?proposals=1' })
+    const own = await rpc('tools/call', { name: 'proposal_status', arguments: { id: proposal.id } }, withToken(emailToken))
+    expect(JSON.parse(own.json().result.content[0].text)).toEqual({ status: 'pending' })
+    const other = await rpc('tools/call', { name: 'proposal_status', arguments: { id: proposal.id } }, withToken(otherEmailToken))
+    expect(other.json().result.isError).toBe(true)
+  })
+
+  it('requires browser approval of the exact proposal and executes at most once', async () => {
+    const tokenIds: string[] = []
+    const [thread] = await db.insert(emailThreads).values({ subject: 'MCP QA', participants: ['a@example.com'], lastMessageAt: new Date() }).returning()
+    const [message] = await db.insert(emailMessages).values({ threadId: thread!.id, direction: 'in', fromAddress: 'a@example.com', toAddress: 'b@example.com', subject: 'MCP QA' }).returning()
+    try {
+      const mintAdmin = async (name: string) => {
+        const response = await app.inject({ method: 'POST', url: '/api/me/api-tokens', cookies: { vana_session: adminCookie }, payload: { name, features: ['email.view'] } })
+        expect(response.statusCode).toBe(201)
+        tokenIds.push(response.json().data.item.id)
+        return response.json().data.token as string
+      }
+      const token = await mintAdmin('MCP approval QA')
+      const propose = async (bearer: string) => {
+        const response = await rpc('tools/call', { name: 'move_email', arguments: { message_id: message!.id, folder: 'archive' } }, withToken(bearer))
+        expect(response.json().result.isError).toBeFalsy()
+        return JSON.parse(response.json().result.content[0].text) as { id: string }
+      }
+      const proposal = await propose(token)
+      expect((await db.select().from(emailMessages).where(eq(emailMessages.id, message!.id)))[0]!.folder).toBe('inbox')
+      const stored = await db.select().from(assistantPendingActions).where(eq(assistantPendingActions.id, proposal.id))
+      expect(stored).toHaveLength(1)
+      const listed = await app.inject({ method: 'GET', url: '/api/assistant/actions/mcp', cookies: { vana_session: adminCookie } })
+      expect(listed.statusCode).toBe(200)
+      const row = listed.json().data.find((item: { id: string }) => item.id === proposal.id)
+      expect(row).toBeDefined()
+      expect(row.snapshotHash).toMatch(/^[a-f0-9]{64}$/)
+      const confirm = (hash: string, headers = {}) => app.inject({ method: 'POST', url: `/api/assistant/actions/mcp/${proposal.id}/confirm`, cookies: { vana_session: adminCookie }, headers, payload: { snapshotHash: hash } })
+      expect((await confirm('0'.repeat(64))).statusCode).toBe(404)
+      await db.update(assistantPendingActions).set({ toolInput: { serialized: JSON.stringify({ message_id: message!.id, folder: 'trash' }) } }).where(eq(assistantPendingActions.id, proposal.id))
+      expect((await confirm(row.snapshotHash)).statusCode).toBe(404)
+      await db.update(assistantPendingActions).set({ toolInput: stored[0]!.toolInput }).where(eq(assistantPendingActions.id, proposal.id))
+      const tokenAttempt = await app.inject({ method: 'POST', url: `/api/assistant/actions/mcp/${proposal.id}/confirm`, headers: withToken(token), payload: { snapshotHash: row.snapshotHash } })
+      expect(tokenAttempt.statusCode).toBe(403)
+      const results = await Promise.all([confirm(row.snapshotHash), confirm(row.snapshotHash)])
+      expect(results.filter((result) => result.statusCode === 200)).toHaveLength(1)
+      expect((await db.select().from(emailMessages).where(eq(emailMessages.id, message!.id)))[0]!.folder).toBe('archive')
+      const revokedToken = await mintAdmin('MCP revoked QA')
+      const revokedProposal = await propose(revokedToken)
+      const beforeRevoke = await app.inject({ method: 'GET', url: '/api/assistant/actions/mcp', cookies: { vana_session: adminCookie } })
+      const revokedRow = beforeRevoke.json().data.find((item: { id: string }) => item.id === revokedProposal.id)
+      await db.update(apiTokens).set({ revokedAt: new Date() }).where(eq(apiTokens.id, tokenIds[1]!))
+      const rejected = await app.inject({ method: 'POST', url: `/api/assistant/actions/mcp/${revokedProposal.id}/confirm`, cookies: { vana_session: adminCookie }, payload: { snapshotHash: revokedRow.snapshotHash } })
+      expect(rejected.statusCode).toBe(403)
+    } finally {
+      if (tokenIds.length) {
+        await db.delete(auditLog).where(inArray(auditLog.entityId, tokenIds))
+        await db.delete(apiTokens).where(inArray(apiTokens.id, tokenIds))
+      }
+      await db.delete(emailThreads).where(eq(emailThreads.id, thread!.id))
     }
   })
 

@@ -1,4 +1,15 @@
 {
+  "proposals": {
+    "title": "Agent proposals",
+    "loadFailed": "Could not load proposals.",
+    "decisionFailed": "Could not process the proposal. The status has been refreshed.",
+    "empty": "There are no pending proposals.",
+    "moveEmail": "Move email",
+    "currentFolder": "Current folder",
+    "messageId": "Message ID",
+    "destination": "Destination",
+    "expires": "Expires"
+  },
   "suggestions": {
     "unpaidInvoices": "Which invoices are unpaid?",
     "monthReport": "Report for this month",

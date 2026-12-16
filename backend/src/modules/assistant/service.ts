@@ -258,7 +258,7 @@ export async function confirmPendingAction(
     .select()
     .from(assistantPendingActions)
     .where(and(eq(assistantPendingActions.id, actionId), eq(assistantPendingActions.status, 'pending')))
-  if (!action || !(await ownsConversation(me, action.conversationId))) {
+  if (!action?.conversationId || !(await ownsConversation(me, action.conversationId))) {
     return { ok: false, code: 'ASSISTANT_ACTION_GONE' }
   }
   if (action.expiresAt < new Date()) {
@@ -326,7 +326,7 @@ export async function rejectPendingAction(
     .select()
     .from(assistantPendingActions)
     .where(and(eq(assistantPendingActions.id, actionId), eq(assistantPendingActions.status, 'pending')))
-  if (!action || !(await ownsConversation(me, action.conversationId))) {
+  if (!action?.conversationId || !(await ownsConversation(me, action.conversationId))) {
     return { ok: false, code: 'ASSISTANT_ACTION_GONE' }
   }
 

@@ -1,0 +1,6 @@
+ALTER TABLE "assistant_pending_actions" ALTER COLUMN "conversation_id" DROP NOT NULL;--> statement-breakpoint
+ALTER TABLE "assistant_pending_actions" ADD COLUMN "mcp_token_id" uuid;--> statement-breakpoint
+ALTER TABLE "assistant_pending_actions" ADD COLUMN "snapshot_hash" text;--> statement-breakpoint
+ALTER TABLE "assistant_pending_actions" ADD CONSTRAINT "assistant_pending_actions_mcp_token_id_api_tokens_id_fk" FOREIGN KEY ("mcp_token_id") REFERENCES "public"."api_tokens"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+CREATE INDEX "idx_assistant_pending_actions_mcp_token_created" ON "assistant_pending_actions" USING btree ("mcp_token_id","created_at");--> statement-breakpoint
+ALTER TABLE "assistant_pending_actions" ADD CONSTRAINT "assistant_pending_actions_origin_check" CHECK (("assistant_pending_actions"."conversation_id" is not null and "assistant_pending_actions"."mcp_token_id" is null and "assistant_pending_actions"."snapshot_hash" is null) or ("assistant_pending_actions"."conversation_id" is null and "assistant_pending_actions"."mcp_token_id" is not null and "assistant_pending_actions"."snapshot_hash" is not null));

@@ -1,4 +1,15 @@
 {
+  "proposals": {
+    "title": "Propuneri de la agenți",
+    "loadFailed": "Nu am putut încărca propunerile.",
+    "decisionFailed": "Nu am putut procesa propunerea. Starea a fost reîmprospătată.",
+    "empty": "Nu există propuneri în așteptare.",
+    "moveEmail": "Mută emailul",
+    "currentFolder": "Folder actual",
+    "messageId": "ID mesaj",
+    "destination": "Destinație",
+    "expires": "Expiră"
+  },
   "suggestions": {
     "unpaidInvoices": "Ce facturi am neplătite?",
     "monthReport": "Raport pe luna asta",
