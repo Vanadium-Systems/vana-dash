@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Archive, Check, ChevronLeft, ChevronRight, Mail, RefreshCw, ShieldAlert, Trash2 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
 import { useSearchParams } from 'react-router-dom'
@@ -183,6 +183,7 @@ export function MailboxView({ view }: { view: Extract<EmailView, { kind: 'mailbo
     queryFn: () => api.get<{ items: EmailThread[]; total: number }>(`/api/email/threads?${params}`),
     // Mail arrives on the server in real time; without a push channel the list polls every 30s.
     refetchInterval: 30_000,
+    placeholderData: keepPreviousData,
   })
   usePageRefresh(() => threads.refetch())
   const items = useMemo(() => threads.data?.items ?? [], [threads.data])
