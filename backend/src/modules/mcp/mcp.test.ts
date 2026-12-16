@@ -36,7 +36,7 @@ async function createPerson(label: string, features: string[]) {
   return { person: person!, cookie: await sessionToken(app, person!.id, person!.sessionVersion) }
 }
 
-const owner = await createPerson('owner', ['clienti.view', 'clienti.prospectare', 'alerte.view', 'echipa.tokenuri'])
+const owner = await createPerson('owner', ['clienti.view', 'clienti.prospectare', 'alerte.view', 'echipa.tokenuri', 'asistent.view'])
 
 async function mint(name: string, features?: string[]) {
   const res = await app.inject({
@@ -52,6 +52,7 @@ async function mint(name: string, features?: string[]) {
 const viewToken = await mint('mcp-view', ['clienti.view'])
 const alertsToken = await mint('mcp-alerts', ['alerte.view'])
 const writeToken = await mint('mcp-write', ['clienti.view', 'clienti.prospectare'])
+const assistantToken = await mint('mcp-assistant', ['asistent.view'])
 
 afterAll(async () => {
   const names = [`Acme MCP ${stamp}`, `Acme MCP research ${stamp}`, `Acme MCP bad ${stamp}`, `Acme MCP free ${stamp}`]
@@ -115,6 +116,18 @@ describe('mcp endpoint', () => {
     expect(Array.isArray(JSON.parse(allowed.json().result.content[0].text))).toBe(true)
     const denied = await rpc('tools/call', { name: 'list_alerts', arguments: {} }, withToken(viewToken))
     expect(denied.json().error ?? denied.json().result?.isError).toBeTruthy()
+  })
+
+  it('refuses assistant action confirmation and rejection to bearer tokens with assistant access', async () => {
+    for (const action of ['confirm', 'reject']) {
+      const res = await app.inject({
+        method: 'POST',
+        url: `/api/assistant/actions/00000000-0000-4000-8000-000000000001/${action}`,
+        headers: withToken(assistantToken),
+      })
+      expect(res.statusCode).toBe(403)
+      expect(res.json().error.code).toBe('TOKEN_NOT_ALLOWED')
+    }
   })
 
   it('no tool reaches the paths refused to tokens', async () => {
