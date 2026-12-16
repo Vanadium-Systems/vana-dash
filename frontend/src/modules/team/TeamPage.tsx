@@ -143,7 +143,7 @@ export function TeamPage() {
   const members = useTeamMembers()
   const roles = useQuery({
     queryKey: ['access', 'matrix'],
-    queryFn: () => api.get<{ roles: { id: string; name: string; kind: string }[] }>('/api/access/matrix'),
+    queryFn: () => api.get<{ roles: { id: string; name: string; kind: string; features: string[] }[] }>('/api/access/matrix'),
     enabled: canManage,
   })
 
@@ -160,6 +160,7 @@ export function TeamPage() {
 
   const list = members.data ?? []
   const mailboxesByMember = new Map(list.map((member, index) => [member.id, mailboxQueries[index]?.data?.identityKeys ?? []]))
+  const rolesById = new Map((roles.data?.roles ?? []).map((role) => [role.id, role]))
   const needle = normalizeForSearch(debouncedSearch.trim())
   const filtered = needle
     ? list.filter((m) => normalizeForSearch(`${memberName(m)} ${m.email} ${m.role?.name ?? ''}`).includes(needle))
@@ -316,6 +317,8 @@ export function TeamPage() {
                   {filtered.map((member) => {
                     const boxes = mailboxesByMember.get(member.id) ?? []
                     const isAdmin = member.role?.kind === 'admin'
+                    const roleData = member.role ? rolesById.get(member.role.id) : undefined
+                    const emailDisabledOnRole = !isAdmin && boxes.length > 0 && roleData !== undefined && !roleData.features.includes('email.view')
                     return (
                       <tr key={member.id} className="border-t">
                         <td className="w-full max-w-0 py-2 pr-3">
@@ -338,7 +341,12 @@ export function TeamPage() {
                             (member.role?.name ?? '—')
                           )}
                         </td>
-                        <td className="tbl-lg py-2 pr-3 text-muted-foreground">{isAdmin ? t('common:labels.all') : boxes.length > 0 ? boxes.join(', ') : t('team:members.none')}</td>
+                        <td className="tbl-lg py-2 pr-3 text-muted-foreground">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span>{isAdmin ? t('common:labels.all') : boxes.length > 0 ? boxes.join(', ') : t('team:members.none')}</span>
+                            {emailDisabledOnRole ? <StatePill tone="warning">{t('team:members.emailDisabledOnRole')}</StatePill> : null}
+                          </div>
+                        </td>
                         <td className="tbl-md py-2 pr-3">
                           <MemberState member={member} />
                         </td>

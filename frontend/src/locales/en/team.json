@@ -41,6 +41,7 @@
     "mailboxNotYours": "You do not have the mailbox {{address}}, so you cannot give it to someone else",
     "tableCaption": "The team members, with role, status and mailboxes",
     "mailboxesShort": "Mailboxes",
+    "emailDisabledOnRole": "Email off on role",
     "lastActivity": "Last activity",
     "you": "(you)",
     "none": "none",

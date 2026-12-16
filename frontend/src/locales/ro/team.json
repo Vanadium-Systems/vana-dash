@@ -41,6 +41,7 @@
     "mailboxNotYours": "Nu ai cutia {{address}}, deci nu o poți da altcuiva",
     "tableCaption": "Membrii echipei, cu rolul, starea și cutiile de email",
     "mailboxesShort": "Cutii",
+    "emailDisabledOnRole": "Email oprit pe rol",
     "lastActivity": "Ultima activitate",
     "you": "(tu)",
     "none": "niciuna",

@@ -238,6 +238,9 @@ export const FEATURES: FeatureDef[] = [
       // Marcat citit, arhivat, etichetat, starred — acțiuni de inbox, nu trimitere.
       ...write('/api/email/messages/:id'),
       ...all('/api/email/messages/bulk-update'),
+      // The Sent folder (list, report, export) is linked for anyone who reads email. Without
+      // email.bulk the service narrows it to the person's own sends.
+      ...read('/api/email/sends'),
     ],
   },
   {
@@ -256,9 +259,6 @@ export const FEATURES: FeatureDef[] = [
         '/api/email/sends/:id/status',
         '/api/email/recipients',
       ),
-      // The Sent folder (list, report, export) is linked for anyone who reads email. Without
-      // email.bulk the service narrows it to the person's own sends.
-      ...read('/api/email/sends'),
     ],
   },
   {
