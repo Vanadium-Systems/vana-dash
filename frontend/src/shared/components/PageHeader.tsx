@@ -1,7 +1,7 @@
 import { CircleHelp } from 'lucide-react'
-import { createContext, useContext, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
 import { Link, useInRouterContext, useLocation } from 'react-router-dom'
-import { guideRouteOf, visibleGuides } from '@/modules/help/guides'
+import { guideRouteOf } from '@/modules/help/guide-route'
 import { useMe } from '@/shared/hooks/use-me'
 import { t } from '@/shared/lib/i18n'
 
@@ -47,8 +47,13 @@ export function PageHeader({ title, description, actions }: PageHeaderProps) {
 export function PageGuidesLink() {
   const { pathname } = useLocation()
   const { can } = useMe()
+  // The guides are ~90 kB of text: loaded after the first paint, not in the entry chunk.
+  const [guides, setGuides] = useState<typeof import('@/modules/help/guides') | null>(null)
+  useEffect(() => {
+    void import('@/modules/help/guides').then(setGuides)
+  }, [])
   const route = guideRouteOf(pathname)
-  if (!visibleGuides(can).some((guide) => guide.route === route)) return null
+  if (!guides?.visibleGuides(can).some((guide) => guide.route === route)) return null
   return (
     <Link
       to={`/help?pagina=${encodeURIComponent(route)}`}

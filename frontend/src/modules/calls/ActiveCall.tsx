@@ -1,7 +1,10 @@
-import { createContext, useCallback, useContext, useLayoutEffect, useMemo, useState, type ReactNode } from 'react'
+import { createContext, lazy, Suspense, useCallback, useContext, useLayoutEffect, useMemo, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { cn } from '@/shared/lib/utils'
-import { LiveKitRoomView, type LiveKitRoomViewProps } from './LiveKitRoomView'
+import type { LiveKitRoomViewProps } from './LiveKitRoomView'
+
+// livekit-client is ~1.4 MB of source: only a call needs it, not the app's first load.
+const LiveKitRoomView = lazy(() => import('./LiveKitRoomView').then((m) => ({ default: m.LiveKitRoomView })))
 
 // The call outlives its page: the room is mounted here, above the routes, so moving around the
 // app keeps it connected. On the call's own page it covers the slot the page reserves; anywhere
@@ -79,23 +82,25 @@ function ActiveCallHost({ session, slot, onEnded }: { session: ActiveCallSession
             'bottom-[calc(5rem+env(safe-area-inset-bottom,0px))] right-3 z-40 h-44 w-64 md:bottom-4 md:right-4 md:h-56 md:w-96',
       )}
     >
-      <LiveKitRoomView
-        {...session.room}
-        compact={!full}
-        onExpand={() => navigate(`/calls/${session.id}`)}
-        onLeave={(lastOut) => {
-          session.room.onLeave(lastOut)
-          onEnded()
-          if (full) navigate(session.backTarget)
-        }}
-        onEndForAll={
-          session.room.onEndForAll
-            ? () => {
-                session.room.onEndForAll?.()
-              }
-            : undefined
-        }
-      />
+      <Suspense fallback={null}>
+        <LiveKitRoomView
+          {...session.room}
+          compact={!full}
+          onExpand={() => navigate(`/calls/${session.id}`)}
+          onLeave={(lastOut) => {
+            session.room.onLeave(lastOut)
+            onEnded()
+            if (full) navigate(session.backTarget)
+          }}
+          onEndForAll={
+            session.room.onEndForAll
+              ? () => {
+                  session.room.onEndForAll?.()
+                }
+              : undefined
+          }
+        />
+      </Suspense>
     </div>
   )
 }

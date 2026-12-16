@@ -37,20 +37,21 @@ function CallPage() {
   return <div ref={call.setSlot} />
 }
 
-it('the room stays connected when the person leaves the call page, as a floating window', () => {
+it('the room stays connected when the person leaves the call page, as a floating window', async () => {
+  // The room view is lazy: the first render needs a tick for the import to resolve.
   const render = (onCallPage: boolean) =>
-    act(() =>
+    act(async () =>
       root.render(
         <MemoryRouter>
           <ActiveCallProvider>{onCallPage ? <CallPage /> : <p>other page</p>}</ActiveCallProvider>
         </MemoryRouter>,
       ),
     )
-  render(true)
+  await render(true)
   expect(document.querySelector('[data-testid="room"]')?.getAttribute('data-compact')).toBe('false')
-  render(false)
+  await render(false)
   expect(document.querySelector('[data-testid="room"]')?.getAttribute('data-compact')).toBe('true')
-  render(true)
+  await render(true)
   expect(document.querySelector('[data-testid="room"]')?.getAttribute('data-compact')).toBe('false')
   expect(mounts).toHaveBeenCalledTimes(1)
 })

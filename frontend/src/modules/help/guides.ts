@@ -1171,10 +1171,7 @@ export function guidePageLabel(route: string): string | undefined {
   return findNavItem(route)?.label ?? PAGES_OUTSIDE_NAV[route]?.()
 }
 
-/** Prima parte a căii, ca `/messages/abc` să găsească ghidurile de la `/messages`. */
-export function guideRouteOf(pathname: string): string {
-  return `/${pathname.split('/')[1] ?? ''}`
-}
+export { guideRouteOf } from './guide-route'
 
 export function searchGuides(guides: Guide[], query: string): Guide[] {
   const q = normalizeForSearch(query.trim())
