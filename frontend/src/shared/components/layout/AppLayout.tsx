@@ -457,7 +457,7 @@ export function AppLayout() {
             </div>
           ) : null}
           {/* Only the content waits for a page's code; the bar and the nav stay (MA10). */}
-          <div className={cn('px-page-x py-page-y', isFullWidthPage ? '' : 'mx-auto max-w-6xl')} style={{ viewTransitionName: 'page' }}>
+          <div className={cn('px-page-x py-page-y', isFullWidthPage ? '' : 'mx-auto max-w-6xl')}>
             <Suspense fallback={<ContentSkeleton />}>
               <Outlet />
             </Suspense>
