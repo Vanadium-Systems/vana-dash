@@ -77,3 +77,34 @@ describe('computeSlots', () => {
     expect(allDay.end.getTime() - allDay.start.getTime()).toBe(25 * 3_600_000)
   })
 })
+
+describe('computeSlots with date overrides', () => {
+  // Luni 19.10.2026 are program 10:00-12:00 în `base`.
+  it('o zi închisă nu are sloturi, restul săptămânii rămâne neschimbat', () => {
+    const slots = computeSlots(base, SUNDAY_EVENING, [], 8, TZ, [{ date: '2026-10-19', isClosed: true, intervals: [] }])
+    expect(iso(slots).filter((s) => s.startsWith('2026-10-19'))).toEqual([])
+    expect(iso(slots).filter((s) => s.startsWith('2026-10-26'))).toHaveLength(4)
+  })
+
+  it('intervalele proprii înlocuiesc programul săptămânal (și o zi fără program devine lucrătoare)', () => {
+    const slots = computeSlots(base, SUNDAY_EVENING, [], 3, TZ, [
+      { date: '2026-10-19', isClosed: false, intervals: [{ start: '14:00', end: '15:00' }] },
+      { date: '2026-10-21', isClosed: false, intervals: [{ start: '09:00', end: '09:30' }] },
+    ])
+    expect(iso(slots)).toEqual(['2026-10-19T11:00:00.000Z', '2026-10-19T11:30:00.000Z', '2026-10-21T06:00:00.000Z'])
+  })
+
+  it('fără override calculul e neschimbat', () => {
+    expect(iso(computeSlots(base, SUNDAY_EVENING, [], 8, TZ, []))).toEqual(iso(computeSlots(base, SUNDAY_EVENING, [], 8, TZ)))
+  })
+
+  it('un override pe 26.10.2026 (după trecerea la ora de iarnă) merge pe ceasul local', () => {
+    const slots = computeSlots(base, SUNDAY_EVENING, [], 8, TZ, [{ date: '2026-10-26', isClosed: false, intervals: [{ start: '10:00', end: '10:30' }] }])
+    expect(iso(slots).filter((s) => s.startsWith('2026-10-26'))).toEqual(['2026-10-26T08:00:00.000Z'])
+  })
+
+  it('un override pe ziua schimbării de oră (25.10.2026, duminică) folosește ora locală', () => {
+    const slots = computeSlots(base, SUNDAY_EVENING, [], 8, TZ, [{ date: '2026-10-25', isClosed: false, intervals: [{ start: '10:00', end: '10:30' }] }])
+    expect(iso(slots).filter((s) => s.startsWith('2026-10-25'))).toEqual(['2026-10-25T08:00:00.000Z'])
+  })
+})

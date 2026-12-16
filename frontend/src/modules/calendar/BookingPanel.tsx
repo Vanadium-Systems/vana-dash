@@ -17,6 +17,7 @@ import { parseRoDecimal } from '@/shared/lib/utils'
 import { companyTimeZone, intlTag } from '@/shared/lib/format'
 import { t } from '@/shared/lib/i18n'
 import { tNodes } from '@/shared/lib/i18n-nodes'
+import { BookingDateOverrides } from './BookingDateOverrides'
 import { BookingEmbedSettings } from './BookingEmbedSettings'
 
 // Panoul „Programări de pe site" (docs/BOOKING.md): ce orar vede vanadium.systems, ce e blocat
@@ -162,6 +163,8 @@ export function BookingPanel({ focusBlockForm, onBookingClick }: { focusBlockFor
         </ul>
         <BlockForm autoFocus={focusBlockForm} />
       </section>
+
+      <BookingDateOverrides />
 
       {settings.data ? <SettingsForm settings={settings.data} /> : null}
       <BookingEmbedSettings />

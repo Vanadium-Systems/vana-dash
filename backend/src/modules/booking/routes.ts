@@ -5,6 +5,8 @@ import { config } from '../../shared/config.js'
 import { requireIngestToken } from '../../shared/middleware/auth.js'
 import {
   BlockBodySchema,
+  DateOverrideBodySchema,
+  DateParamsSchema,
   BookingSettingsSchema,
   EmbedSettingsBodySchema,
   IdParamsSchema,
@@ -136,6 +138,18 @@ export async function bookingRoutes(app: FastifyInstance) {
 
   server.delete('/api/booking/blocks/:id', { preHandler: [app.authenticate], schema: { params: IdParamsSchema } }, async (req, reply) => {
     if (!(await service.deleteBlock(req.params.id))) return fail(reply, 404, 'BOOKING_BLOCK_NOT_FOUND', { message: tr('errors.booking.blockNotFound') })
+    return { success: true }
+  })
+
+  server.get('/api/booking/overrides', { preHandler: [app.authenticate] }, async () => ({ success: true, data: await service.listDateOverrides() }))
+
+  server.put('/api/booking/overrides', { preHandler: [app.authenticate], schema: { body: DateOverrideBodySchema } }, async (req) => ({
+    success: true,
+    data: await service.saveDateOverride(req.body),
+  }))
+
+  server.delete('/api/booking/overrides/:date', { preHandler: [app.authenticate], schema: { params: DateParamsSchema } }, async (req, reply) => {
+    if (!(await service.deleteDateOverride(req.params.date))) return fail(reply, 404, 'BOOKING_OVERRIDE_NOT_FOUND', { message: tr('errors.booking.overrideNotFound') })
     return { success: true }
   })
 

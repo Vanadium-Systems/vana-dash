@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from 'node:crypto'
 import { and, eq, gte, inArray, isNull, lt, lte, sql } from 'drizzle-orm'
 import { db } from '../../shared/db/client.js'
-import { bookingBlocks, bookings, calendarEvents, calls, dashboardConfig, users } from '../../shared/db/schema/index.js'
+import { bookingBlocks, bookingDateOverrides, bookings, calendarEvents, calls, dashboardConfig, users } from '../../shared/db/schema/index.js'
 import { listOccurrencesForOwner } from '../../shared/lib/calendar-occurrences.js'
 import { config } from '../../shared/config.js'
 import { sendEmail } from '../../shared/lib/email.js'
@@ -68,6 +68,33 @@ export async function saveSettings(settings: BookingSettings): Promise<BookingSe
     .values({ key: SETTINGS_KEY, value: settings })
     .onConflictDoUpdate({ target: [dashboardConfig.tenantId, dashboardConfig.key], set: { value: sql`excluded.value`, updatedAt: new Date() } })
   return settings
+}
+
+export function listDateOverrides(fromDate = new Date(Date.now() - DAY_MS).toISOString().slice(0, 10)) {
+  return db
+    .select({
+      date: bookingDateOverrides.date,
+      isClosed: bookingDateOverrides.isClosed,
+      intervals: bookingDateOverrides.intervals,
+      reason: bookingDateOverrides.reason,
+    })
+    .from(bookingDateOverrides)
+    .where(gte(bookingDateOverrides.date, fromDate))
+    .orderBy(bookingDateOverrides.date)
+}
+
+export async function saveDateOverride(input: { date: string; isClosed: boolean; intervals: Array<{ start: string; end: string }>; reason?: string }) {
+  const values = { date: input.date, isClosed: input.isClosed, intervals: input.isClosed ? [] : input.intervals, reason: input.reason || null }
+  await db
+    .insert(bookingDateOverrides)
+    .values(values)
+    .onConflictDoUpdate({ target: [bookingDateOverrides.tenantId, bookingDateOverrides.date], set: { ...values, updatedAt: new Date() } })
+  return values
+}
+
+export async function deleteDateOverride(date: string): Promise<boolean> {
+  const rows = await db.delete(bookingDateOverrides).where(eq(bookingDateOverrides.date, date)).returning({ id: bookingDateOverrides.id })
+  return rows.length > 0
 }
 
 export function listBlocks(from: Date, to: Date) {
@@ -168,7 +195,7 @@ async function collectBusy(from: Date, to: Date, timeZone: string): Promise<Inte
 export async function getAvailableSlots(days: number, now = new Date()) {
   const [settings, timeZone] = await Promise.all([getSettings(), getCompanyTimeZone()])
   const horizonEnd = new Date(now.getTime() + (Math.min(days, settings.horizonDays) + 1) * DAY_MS)
-  const slots = settings.enabled ? computeSlots(settings, now, await collectBusy(now, horizonEnd, timeZone), days, timeZone) : []
+  const slots = settings.enabled ? computeSlots(settings, now, await collectBusy(now, horizonEnd, timeZone), days, timeZone, await listDateOverrides()) : []
   return {
     timezone: timeZone,
     durationMin: settings.durationMin,
@@ -234,7 +261,7 @@ export async function createPublicBooking(input: PublicBookingInput, now = new D
 
   const requested = input.start.getTime()
   const horizonEnd = new Date(now.getTime() + (settings.horizonDays + 1) * DAY_MS)
-  const free = settings.enabled ? computeSlots(settings, now, await collectBusy(now, horizonEnd, timeZone), settings.horizonDays, timeZone) : []
+  const free = settings.enabled ? computeSlots(settings, now, await collectBusy(now, horizonEnd, timeZone), settings.horizonDays, timeZone, await listDateOverrides()) : []
   const slot: Slot | undefined = free.find((s) => s.start.getTime() === requested)
   if (!slot) throw new BookingError('slot_taken', 409)
 

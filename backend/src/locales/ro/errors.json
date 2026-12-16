@@ -107,6 +107,8 @@
   },
   "booking": {
     "blockNotFound": "Interval negăsit",
+    "overrideNotFound": "Ziua specială nu există",
+    "overrideNeedsIntervals": "Adaugă cel puțin un interval sau marchează ziua ca închisă",
     "notFoundOrCancelled": "Programare negăsită sau deja anulată",
     "timeFormat": "Ora în format HH:mm",
     "eachIntervalEndsAfterStart": "Fiecare interval trebuie să se termine după ce începe",

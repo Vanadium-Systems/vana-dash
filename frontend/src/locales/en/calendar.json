@@ -57,6 +57,18 @@
     "joinCall": "Join call",
     "copyCallLink": "Copy link",
     "callLinkCopied": "Call link copied",
+    "overrides": {
+      "title": "Days with special hours",
+      "none": "No special days.",
+      "closed": "Closed",
+      "dayClosed": "Day closed",
+      "add": "Add",
+      "remove": "Delete special day",
+      "pickDay": "Pick a day",
+      "saved": "Special day saved",
+      "saveFailed": "The day was not saved. Try again.",
+      "deleteFailed": "The day was not deleted. Try again."
+    },
     "embed": {
       "title": "Embed on a client's site",
       "enabled": "Embed on",

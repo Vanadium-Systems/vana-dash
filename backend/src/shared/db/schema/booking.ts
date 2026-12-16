@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm'
-import { boolean, index, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
+import { boolean, date, index, jsonb, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
 import { calendarEvents } from './calendar-events.js'
 import { standardColumns } from './helpers.js'
 import { tenantColumns } from './tenant-column.js'
@@ -17,6 +17,23 @@ export const bookingBlocks = pgTable(
     reason: text('reason'),
   },
   (t) => [index('idx_booking_blocks_range').on(t.startAt, t.endAt)],
+)
+
+// One day that replaces the weekly schedule: closed, or with its own intervals ("HH:mm" in the
+// company's zone). Hard-deleted: deleting the row puts the day back on the weekly schedule.
+export const bookingDateOverrides = pgTable(
+  'booking_date_overrides',
+  {
+    ...tenantColumns,
+    id: uuid('id').primaryKey().defaultRandom(),
+    date: date('date', { mode: 'string' }).notNull(),
+    isClosed: boolean('is_closed').notNull().default(false),
+    intervals: jsonb('intervals').$type<Array<{ start: string; end: string }>>().notNull().default(sql`'[]'::jsonb`),
+    reason: text('reason'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex('uq_booking_date_overrides_day').on(t.tenantId, t.date)],
 )
 
 // Datele vizitatorului stau aici, nu în calendar, ca purjarea la 90 de zile (jobs/booking-purge.ts)

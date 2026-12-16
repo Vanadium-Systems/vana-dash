@@ -45,7 +45,14 @@ export function allDayToInterval(start: Date, end: Date, timeZone: string): Inte
   }
 }
 
-export function computeSlots(settings: BookingSettings, now: Date, busy: Interval[], days: number, timeZone: string): Slot[] {
+/** A day that replaces the weekly schedule ('YYYY-MM-DD' in the company's zone). Closed = no windows. */
+export interface DateOverride {
+  date: string
+  isClosed: boolean
+  intervals: Array<{ start: string; end: string }>
+}
+
+export function computeSlots(settings: BookingSettings, now: Date, busy: Interval[], days: number, timeZone: string, overrides: DateOverride[] = []): Slot[] {
   if (!settings.enabled) return []
   const durationMs = settings.durationMin * MINUTE_MS
   const bufferMs = settings.bufferMin * MINUTE_MS
@@ -56,7 +63,10 @@ export function computeSlots(settings: BookingSettings, now: Date, busy: Interva
   const slots: Slot[] = []
   for (let offset = 0; offset <= dayCount; offset++) {
     const day = zonedDate(now, offset, timeZone)
-    for (const window of settings.weekly.filter((w) => w.weekday === day.weekday)) {
+    const dayKey = `${day.y}-${String(day.m).padStart(2, '0')}-${String(day.d).padStart(2, '0')}`
+    const override = overrides.find((o) => o.date === dayKey)
+    const windows = override ? (override.isClosed ? [] : override.intervals) : settings.weekly.filter((w) => w.weekday === day.weekday)
+    for (const window of windows) {
       const from = parseTime(window.start)
       const to = parseTime(window.end)
       const windowEnd = zonedTimeToUtc(day.y, day.m, day.d, to.h, to.min, timeZone).getTime()

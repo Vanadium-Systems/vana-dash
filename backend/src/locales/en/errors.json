@@ -106,6 +106,8 @@
   },
   "booking": {
     "blockNotFound": "Time slot not found",
+    "overrideNotFound": "Special day not found",
+    "overrideNeedsIntervals": "Add at least one interval or mark the day as closed",
     "notFoundOrCancelled": "Booking not found or already canceled",
     "timeFormat": "The time in HH:mm format",
     "eachIntervalEndsAfterStart": "Each interval must end after it starts",

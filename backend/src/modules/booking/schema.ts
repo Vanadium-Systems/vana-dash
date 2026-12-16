@@ -93,4 +93,18 @@ export const BlockBodySchema = z
   })
   .refine((v) => v.endAt > v.startAt, { message: lazyTr('errors.booking.intervalEndsAfterStart'), path: ['endAt'] })
 
+export const DateOverrideBodySchema = z
+  .object({
+    date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+    isClosed: z.boolean(),
+    intervals: z
+      .array(z.object({ start: hhmm, end: hhmm }))
+      .max(8)
+      .refine((windows) => windows.every((w) => w.start < w.end), lazyTr('errors.booking.eachIntervalEndsAfterStart')),
+    reason: z.string().trim().max(200).optional(),
+  })
+  .refine((v) => v.isClosed || v.intervals.length > 0, { message: lazyTr('errors.booking.overrideNeedsIntervals'), path: ['intervals'] })
+
+export const DateParamsSchema = z.object({ date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/) })
+
 export const IdParamsSchema = z.object({ id: z.string().uuid() })

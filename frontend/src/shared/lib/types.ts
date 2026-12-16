@@ -1795,6 +1795,13 @@ export interface BookingBlock {
   reason: string | null
 }
 
+export interface BookingDateOverride {
+  date: string
+  isClosed: boolean
+  intervals: Array<{ start: string; end: string }>
+  reason: string | null
+}
+
 export interface BookingSummary {
   id: string
   calendarEventId: string | null

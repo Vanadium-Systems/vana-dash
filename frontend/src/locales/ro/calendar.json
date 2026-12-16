@@ -58,6 +58,18 @@
     "joinCall": "Intră în apel",
     "copyCallLink": "Copiază linkul",
     "callLinkCopied": "Linkul apelului e copiat",
+    "overrides": {
+      "title": "Zile cu program special",
+      "none": "Nicio zi cu program special.",
+      "closed": "Închis",
+      "dayClosed": "Zi închisă",
+      "add": "Adaugă",
+      "remove": "Șterge ziua specială",
+      "pickDay": "Alege o zi",
+      "saved": "Ziua specială e salvată",
+      "saveFailed": "Ziua nu s-a salvat. Încearcă din nou.",
+      "deleteFailed": "Ziua nu s-a șters. Încearcă din nou."
+    },
     "embed": {
       "title": "Embed pe site-ul unui client",
       "enabled": "Embed activ",
