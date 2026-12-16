@@ -8,6 +8,7 @@ import { threadQueryOptions, type ThreadPage } from '../thread-query'
 import { keysApi } from './client'
 import { E2EEngine, type AttachmentKey, type EngineStatus, type MessageContent, type PlainRecord } from './engine'
 import { hasEd25519, isSupported, unpadded } from './primitives'
+import { createPool, mapPool } from './pool'
 import { openCryptoStore, type CryptoStore } from './store'
 
 // One engine per tab and person, next to the chat stream (App.tsx): previews in the list,
@@ -28,6 +29,18 @@ const plainMemory = new Map<string, MessageContent>()
 // before the POST answers with its id.
 const sentMemory = new Map<string, MessageContent>()
 let memoryStore: CryptoStore | null = null
+// Previews and the warm-up decrypt through one pool, so a long list never queues dozens of decrypts at once.
+const decryptPool = createPool(4)
+
+// After the first paint and when the browser is idle: the warm-up must not compete with the list.
+function whenIdle(task: () => void): () => void {
+  if (typeof window.requestIdleCallback === 'function') {
+    const id = window.requestIdleCallback(task)
+    return () => window.cancelIdleCallback(id)
+  }
+  const id = window.setTimeout(task, 1500)
+  return () => window.clearTimeout(id)
+}
 
 function ciphertextTail(ciphertext: string): string {
   return unpadded(ciphertext).slice(-24)
@@ -58,7 +71,7 @@ export function rememberSent(encrypted: ChatEncrypted, content: MessageContent):
 }
 
 /**
- * Decrypts the latest page of every conversation in the background, one message at a time, so
+ * Decrypts the latest page of every conversation in the background, four messages at a time, so
  * opening any of them later is instant. What was decrypted once stays in IndexedDB, so after
  * the first start this only touches messages that arrived while the app was closed.
  */
@@ -70,12 +83,12 @@ async function warmUp(queryClient: ReturnType<typeof useQueryClient>, engine: E2
     if (!conversation.lastMessage) continue
     const options = threadQueryOptions(conversation.id)
     const page = queryClient.getQueryData<ThreadPage>(options.queryKey) ?? (await queryClient.fetchQuery(options))
-    for (const message of page?.messages ?? []) {
+    await mapPool(page?.messages ?? [], 4, async (message) => {
       if (cancelled() || engine.currentStatus !== 'ready') return
-      if (!message.encrypted || message.deletedAt || fromMemory(message)) continue
-      const result = await engine.decrypt({ ...message, encrypted: message.encrypted })
+      if (!message.encrypted || message.deletedAt || fromMemory(message)) return
+      const result = await decryptPool(() => engine.decrypt({ ...message, encrypted: message.encrypted! }))
       if (result.status === 'ok') plainMemory.set(memoryKey(message.id, message.encrypted.ciphertext), result.content)
-    }
+    })
   }
 }
 
@@ -93,6 +106,7 @@ export function E2EProvider({ children }: { children: ReactNode }) {
     let cancelled = false
     let unsubscribe = () => {}
     let activeEngine: E2EEngine | undefined
+    let cancelWarmUp = () => {}
     setState({ engine: null, status: 'loading' })
     void (async () => {
       if (!isSupported() || !(await hasEd25519())) {
@@ -132,7 +146,9 @@ export function E2EProvider({ children }: { children: ReactNode }) {
       }
       await engine.syncToDevice()
       if (engine.currentStatus === 'ready') {
-        void warmUp(queryClient, engine, () => cancelled).catch((err) => console.warn('[e2e] warm-up stopped', err))
+        cancelWarmUp = whenIdle(() => {
+          void warmUp(queryClient, engine, () => cancelled).catch((err) => console.warn('[e2e] warm-up stopped', err))
+        })
       }
     })().catch((err) => {
       console.error('[e2e] start failed', err)
@@ -140,6 +156,7 @@ export function E2EProvider({ children }: { children: ReactNode }) {
     })
     return () => {
       cancelled = true
+      cancelWarmUp()
       activeEngine?.dispose()
       unsubscribe()
       plainMemory.clear()
@@ -261,7 +278,7 @@ async function decryptWithCache(
     }
   }
   if (!engine || status !== 'ready') return null
-  const result = await engine.decrypt(message)
+  const result = await decryptPool(() => engine.decrypt(message))
   if (result.status !== 'ok') return result.status
   plainMemory.set(cacheKey, result.content)
   return result.content
@@ -314,14 +331,14 @@ export function useDecryptedRows<T extends RowLike>(rows: T[]): (T & { e2e: Decr
 }
 
 /** A message's text and file keys: clear for old messages, decrypted on this device otherwise. */
-export function useDecrypted(message: Decryptable | null): Decrypted {
+export function useDecrypted(message: Decryptable | null, active = true): Decrypted {
   const { engine, status } = useE2E()
   const store = useContext(StoreContext)
   const encrypted = message?.encrypted ?? null
   const ready = status === 'ready'
   const query = useQuery({
     queryKey: plainKey({ id: message?.id, encrypted }, ready),
-    enabled: Boolean(message && encrypted && (store || (engine && ready))),
+    enabled: active && Boolean(message && encrypted && (store || (engine && ready))),
     staleTime: Infinity,
     gcTime: 10 * 60_000,
     initialData: () => (message ? fromMemory(message) : undefined),
