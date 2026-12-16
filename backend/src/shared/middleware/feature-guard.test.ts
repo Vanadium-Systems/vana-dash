@@ -247,6 +247,7 @@ describe('bootul cu o rută nerezolvată', () => {
         "POST /api/auth/login",
         "POST /api/auth/refresh",
         "POST /api/auth/reset-password",
+        "POST /api/csp-report",
         "POST /api/email/unsubscribe/:token",
         "POST /api/monitoring/host-metrics",
         "POST /api/public/calls/:publicId/token",

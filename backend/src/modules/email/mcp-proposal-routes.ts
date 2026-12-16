@@ -28,7 +28,9 @@ function preview(toolName: string, input: string | null) {
 export async function mcpProposalRoutes(app: FastifyInstance) {
   const server = app.withTypeProvider<ZodTypeProvider>()
   server.get('/api/assistant/actions/mcp', { preHandler: [app.authenticate] }, async (req, reply) => {
-    if (req.apiToken || !req.me.isPlatformAdmin) return fail(reply, 403, 'FORBIDDEN')
+    // Approval only from a browser session: a token must not approve its own proposals.
+    // Proposals and tokens are read for req.me only, so a colleague sees and approves just theirs.
+    if (req.apiToken) return fail(reply, 403, 'FORBIDDEN')
     const rows = await listPendingMcpProposals(req.me.id)
     const proposals = rows.flatMap((row) => {
       const payload = preview(row.toolName, readMcpSnapshot(row.toolInput, row.snapshotHash))
@@ -47,7 +49,9 @@ export async function mcpProposalRoutes(app: FastifyInstance) {
   server.post('/api/assistant/actions/mcp/:id/confirm', {
     preHandler: [app.authenticate], schema: { params: Params, body: Body },
   }, async (req, reply) => {
-    if (req.apiToken || !req.me.isPlatformAdmin) return fail(reply, 403, 'FORBIDDEN')
+    // Approval only from a browser session: a token must not approve its own proposals.
+    // Proposals and tokens are read for req.me only, so a colleague sees and approves just theirs.
+    if (req.apiToken) return fail(reply, 403, 'FORBIDDEN')
     const action = await getMcpProposal(req.me.id, req.params.id)
     if (!action || action.snapshotHash !== req.body.snapshotHash || !preview(action.toolName, readMcpSnapshot(action.toolInput, action.snapshotHash))) {
       return fail(reply, 404, 'ASSISTANT_ACTION_GONE')
@@ -78,7 +82,9 @@ export async function mcpProposalRoutes(app: FastifyInstance) {
   server.post('/api/assistant/actions/mcp/:id/reject', {
     preHandler: [app.authenticate], schema: { params: Params, body: Body },
   }, async (req, reply) => {
-    if (req.apiToken || !req.me.isPlatformAdmin) return fail(reply, 403, 'FORBIDDEN')
+    // Approval only from a browser session: a token must not approve its own proposals.
+    // Proposals and tokens are read for req.me only, so a colleague sees and approves just theirs.
+    if (req.apiToken) return fail(reply, 403, 'FORBIDDEN')
     const action = await getMcpProposal(req.me.id, req.params.id)
     if (!action || action.snapshotHash !== req.body.snapshotHash || !preview(action.toolName, readMcpSnapshot(action.toolInput, action.snapshotHash))) {
       return fail(reply, 404, 'ASSISTANT_ACTION_GONE')
