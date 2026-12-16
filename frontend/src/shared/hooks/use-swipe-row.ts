@@ -10,10 +10,24 @@ export function swipeOutcome(dx: number, dy: number, threshold: number): 'left' 
 
 // Touch only. The drag starts once horizontal movement dominates, so a vertical scroll that
 // begins on the row is never taken over. The caller renders the background that the row reveals.
-export function useSwipeRow({ onSwipeLeft, onSwipeRight, threshold = 80 }: { onSwipeLeft?: () => void; onSwipeRight?: () => void; threshold?: number }) {
+export function useSwipeRow({
+  onSwipeLeft,
+  onSwipeRight,
+  threshold = 80,
+  thresholdRatio,
+  onThreshold,
+}: {
+  onSwipeLeft?: () => void
+  onSwipeRight?: () => void
+  threshold?: number
+  /** Share of the row's width that commits the swipe; wins over `threshold`. */
+  thresholdRatio?: number
+  /** Fires once each time the drag crosses the commit point, for a haptic tick. */
+  onThreshold?: () => void
+}) {
   const [offset, setOffset] = useState(0)
   const [dragging, setDragging] = useState(false)
-  const start = useRef<{ x: number; y: number; pointerId: number; active: boolean } | null>(null)
+  const start = useRef<{ x: number; y: number; pointerId: number; active: boolean; limit: number; passed: boolean } | null>(null)
 
   const reset = () => {
     start.current = null
@@ -26,7 +40,8 @@ export function useSwipeRow({ onSwipeLeft, onSwipeRight, threshold = 80 }: { onS
   const handlers = {
     onPointerDown(e: ReactPointerEvent) {
       if (e.pointerType !== 'touch') return
-      start.current = { x: e.clientX, y: e.clientY, pointerId: e.pointerId, active: false }
+      const width = (e.currentTarget as HTMLElement).offsetWidth
+      start.current = { x: e.clientX, y: e.clientY, pointerId: e.pointerId, active: false, limit: thresholdRatio && width ? width * thresholdRatio : threshold, passed: false }
     },
     onPointerMove(e: ReactPointerEvent) {
       const origin = start.current
@@ -43,7 +58,11 @@ export function useSwipeRow({ onSwipeLeft, onSwipeRight, threshold = 80 }: { onS
         setDragging(true)
         ;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
       }
-      setOffset(clamp(dx))
+      const shown = clamp(dx)
+      const passed = Math.abs(shown) >= origin.limit
+      if (passed && !origin.passed) onThreshold?.()
+      origin.passed = passed
+      setOffset(shown)
     },
     onPointerUp(e: ReactPointerEvent) {
       const origin = start.current
@@ -51,7 +70,7 @@ export function useSwipeRow({ onSwipeLeft, onSwipeRight, threshold = 80 }: { onS
         start.current = null
         return
       }
-      const outcome = swipeOutcome(clamp(e.clientX - origin.x), e.clientY - origin.y, threshold)
+      const outcome = swipeOutcome(clamp(e.clientX - origin.x), e.clientY - origin.y, origin.limit)
       reset()
       if (outcome === 'left') onSwipeLeft?.()
       else if (outcome === 'right') onSwipeRight?.()

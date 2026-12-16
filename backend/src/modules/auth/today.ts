@@ -1,6 +1,6 @@
 import { and, asc, eq, gte, isNotNull, isNull, lt, lte, ne, or } from 'drizzle-orm'
 import { db } from '../../shared/db/client.js'
-import { alerts, calendarEvents, contracts, financialRecords, prospectTasks } from '../../shared/db/schema/index.js'
+import { alerts, calendarEvents, contracts, financialRecords, prospectTasks, prospects } from '../../shared/db/schema/index.js'
 import type { SessionUser } from '../../shared/lib/session.js'
 
 export type TodayItemKind =
@@ -18,6 +18,10 @@ export interface TodayItem {
   title: string
   at: string | null
   to: string
+  /** Only on kind 'task': what the done dialog needs without a second request. */
+  taskKind?: string
+  prospectId?: string
+  prospectName?: string
 }
 
 const CATEGORY_LIMIT = 10
@@ -29,8 +33,12 @@ async function listTodayTasks(me: SessionUser, endOfToday: Date): Promise<TodayI
       id: prospectTasks.id,
       title: prospectTasks.title,
       dueAt: prospectTasks.dueAt,
+      taskKind: prospectTasks.kind,
+      prospectId: prospectTasks.prospectId,
+      prospectName: prospects.name,
     })
     .from(prospectTasks)
+    .innerJoin(prospects, eq(prospects.id, prospectTasks.prospectId))
     .where(
       and(
         eq(prospectTasks.assigneeUserId, me.id),
@@ -49,6 +57,9 @@ async function listTodayTasks(me: SessionUser, endOfToday: Date): Promise<TodayI
     title: row.title,
     at: row.dueAt.toISOString(),
     to: '/clients',
+    taskKind: row.taskKind,
+    prospectId: row.prospectId,
+    prospectName: row.prospectName,
   }))
 }
 

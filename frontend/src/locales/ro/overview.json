@@ -184,6 +184,7 @@
     "title": "Ce am de făcut azi",
     "empty": "Nimic programat pentru azi.",
     "loadFailed": "Nu am putut încărca lista.",
+    "complete": "Închide taskul: {{title}}",
     "kind": {
       "invoice_due": "Scadență factură",
       "task": "Task",

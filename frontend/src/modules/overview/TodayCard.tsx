@@ -1,7 +1,9 @@
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { BellRing, CalendarCheck, CalendarClock, CircleCheck, FileText, Mail, Receipt } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
+import { CompleteTaskDialog, type CompletableTask } from '@/modules/clients/tasks/CompleteTaskDialog'
 import { Skeleton } from '@/shared/components/ui/skeleton'
 import { api } from '@/shared/lib/api'
 import { formatListDate } from '@/shared/lib/format'
@@ -16,6 +18,9 @@ interface TodayItem {
   title: string
   at: string | null
   to: string
+  taskKind?: string
+  prospectId?: string
+  prospectName?: string
 }
 
 const KIND_ICON: Record<TodayKind, LucideIcon> = {
@@ -30,6 +35,8 @@ const KIND_ICON: Record<TodayKind, LucideIcon> = {
 
 /** "Ce am de făcut azi": one list over tasks, events, alerts, due invoices and contracts, in time order. */
 export function TodayCard() {
+  const queryClient = useQueryClient()
+  const [completing, setCompleting] = useState<CompletableTask | null>(null)
   const today = useQuery({
     queryKey: ['me', 'today'],
     queryFn: () => api.get<{ items: TodayItem[] }>('/api/me/today'),
@@ -59,9 +66,21 @@ export function TodayCard() {
         <ul className="divide-y">
           {items.map((item) => {
             const Icon = KIND_ICON[item.kind]
+            const completable = item.kind === 'task' && item.prospectId && item.prospectName && item.taskKind
             return (
-              <li key={`${item.kind}:${item.id}`}>
-                <Link to={item.to} className="flex h-control-md items-center gap-2.5 text-sm hover:text-foreground">
+              <li key={`${item.kind}:${item.id}`} className="flex items-center gap-2.5">
+                {completable ? (
+                  // native: round check, like a task list
+                  <button
+                    type="button"
+                    className="flex h-control-md w-6 shrink-0 items-center justify-center"
+                    aria-label={t('overview:dayList.complete', { title: item.title })}
+                    onClick={() => setCompleting({ id: item.id, kind: item.taskKind!, title: item.title, prospectId: item.prospectId!, prospectName: item.prospectName! })}
+                  >
+                    <span className="h-4 w-4 rounded-full border border-muted-foreground" />
+                  </button>
+                ) : null}
+                <Link to={item.to} className="flex h-control-md min-w-0 flex-1 items-center gap-2.5 text-sm hover:text-foreground">
                   <Icon className="h-4 w-4 shrink-0 text-muted-foreground" aria-label={t(`overview:dayList.kind.${item.kind}`)} role="img" />
                   <span className="min-w-0 flex-1 truncate">{item.title}</span>
                   {item.at ? <span className="shrink-0 text-xs text-muted-foreground">{formatListDate(item.at)}</span> : null}
@@ -71,6 +90,14 @@ export function TodayCard() {
           })}
         </ul>
       )}
+      <CompleteTaskDialog
+        task={completing}
+        onOpenChange={(open) => {
+          if (open) return
+          setCompleting(null)
+          void queryClient.invalidateQueries({ queryKey: ['me', 'today'] })
+        }}
+      />
     </section>
   )
 }

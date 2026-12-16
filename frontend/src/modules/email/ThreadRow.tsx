@@ -105,6 +105,7 @@ export function ThreadRow({
   onMarkRead,
   onStar,
   onSnooze,
+  onSwipeSnooze,
   onOpenAttachment,
 }: {
   thread: EmailThread
@@ -121,13 +122,18 @@ export function ThreadRow({
   onMarkRead: (isRead: boolean) => void
   onStar: () => void
   onSnooze: (untilIso: string) => void
+  /** Phone swipe to the right: the caller snoozes with an undo. */
+  onSwipeSnooze: (untilIso: string) => void
   onOpenAttachment: (attachmentId: string) => void
 }) {
   const contextMenu = useContextMenu()
   const swipe = useSwipeRow({
-    onSwipeLeft: () => {
-      void haptic('tap')
-      onMove('trash')
+    thresholdRatio: 0.3,
+    onThreshold: () => void haptic('tap'),
+    onSwipeLeft: () => onMove('archive'),
+    onSwipeRight: () => {
+      const tomorrow = snoozeOptions(new Date()).find((option) => option.key === 'tomorrow')
+      if (tomorrow) onSwipeSnooze(tomorrow.at.toISOString())
     },
   })
   const unread = !thread.isRead
@@ -165,8 +171,12 @@ export function ThreadRow({
   return (
     <div className="relative overflow-hidden border-b last:border-b-0" data-thread-id={thread.id}>
       {swipe.offset < 0 ? (
-        <div aria-hidden="true" className="absolute inset-0 flex items-center justify-end bg-destructive px-4 text-destructive-foreground">
-          <Trash2 className="h-5 w-5" />
+        <div aria-hidden="true" className="absolute inset-0 flex items-center justify-end bg-success px-4 text-success-foreground">
+          <Archive className="h-5 w-5" />
+        </div>
+      ) : swipe.offset > 0 ? (
+        <div aria-hidden="true" className="absolute inset-0 flex items-center justify-start bg-warning px-4 text-warning-foreground">
+          <Clock className="h-5 w-5" />
         </div>
       ) : null}
       <div

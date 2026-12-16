@@ -179,6 +179,7 @@
     "title": "What I need to do today",
     "empty": "Nothing scheduled for today.",
     "loadFailed": "Could not load the list.",
+    "complete": "Complete task: {{title}}",
     "kind": {
       "invoice_due": "Invoice due",
       "task": "Task",

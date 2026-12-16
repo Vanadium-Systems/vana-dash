@@ -266,3 +266,18 @@ describe('buildMessageAttachmentsZip', () => {
     expect(await buildMessageAttachmentsZip(everything, message.id)).toEqual({ kind: 'not-found' })
   })
 })
+
+describe('listThreads: snooze', () => {
+  it('hides a snoozed thread from the inbox until snoozed_until has passed', async () => {
+    const from = `snooze-${RUN}@example.com`
+    const { thread, message } = await makeThread({ from })
+    const inInbox = async () => (await listThreads(everything, { folder: 'inbox', from, limit: 10 })).some((t) => t.id === thread.id)
+
+    await db.update(emailMessages).set({ snoozedUntil: new Date(Date.now() + 3_600_000) }).where(eq(emailMessages.id, message.id))
+    expect(await inInbox()).toBe(false)
+    expect((await listThreads(everything, { snoozed: true, from, limit: 10 })).some((t) => t.id === thread.id)).toBe(true)
+
+    await db.update(emailMessages).set({ snoozedUntil: new Date(Date.now() - 1000) }).where(eq(emailMessages.id, message.id))
+    expect(await inInbox()).toBe(true)
+  })
+})

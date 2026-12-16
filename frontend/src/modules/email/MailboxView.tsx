@@ -17,6 +17,7 @@ import { useSelection } from '@/shared/hooks/use-selection'
 import { useUrlState } from '@/shared/hooks/use-url-state'
 import { api } from '@/shared/lib/api'
 import { t } from '@/shared/lib/i18n'
+import { formatDateTime } from '@/shared/lib/format'
 import { undoToast } from '@/shared/lib/undo-toast'
 import type { EmailSenderOptions, EmailThread } from '@/shared/lib/types'
 import { cn } from '@/shared/lib/utils'
@@ -49,6 +50,17 @@ async function moveThreads(threads: EmailThread[], folder: MoveFolder, onDone: (
       for (const [origin, originIds] of byOrigin) await api.post('/api/email/messages/bulk-update', { ids: originIds, patch: { folder: origin } })
       onDone()
     },
+  )
+}
+
+// The swipe's snooze says until when and can be undone, like the moves above.
+async function snoozeWithUndo(threads: EmailThread[], until: string, onDone: () => void) {
+  const ids = threads.filter((thread) => thread.latestMessageId).map((thread) => thread.latestMessageId as string)
+  if (ids.length === 0) return
+  await undoToast(
+    t('email:snooze.done', { when: formatDateTime(until) }),
+    () => api.post('/api/email/messages/bulk-update', { ids, patch: { snoozedUntil: until } }).then(onDone),
+    () => api.post('/api/email/messages/bulk-update', { ids, patch: { snoozedUntil: null } }).then(onDone),
   )
 }
 
@@ -388,6 +400,7 @@ export function MailboxView({ view }: { view: Extract<EmailView, { kind: 'mailbo
                   onMarkRead={(isRead) => bulkUpdate.mutate({ targets: targetsFor(thread), patch: { isRead } })}
                   onStar={() => star.mutate(thread)}
                   onSnooze={(until) => bulkUpdate.mutate({ targets: targetsFor(thread), patch: { snoozedUntil: until } })}
+                  onSwipeSnooze={(until) => void snoozeWithUndo([thread], until, invalidate)}
                   onOpenAttachment={(attachmentId) => {
                     const attachment = thread.attachments.find((a) => a.id === attachmentId)
                     if (attachment) {
