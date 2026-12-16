@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, lt } from 'drizzle-orm'
+import { and, asc, desc, eq, gt, lt } from 'drizzle-orm'
 import type Anthropic from '@anthropic-ai/sdk'
 import { db } from '../../shared/db/client.js'
 import { assistantConversations, assistantMessages, assistantPendingActions } from '../../shared/db/schema/index.js'
@@ -262,8 +262,9 @@ export async function confirmPendingAction(
     return { ok: false, code: 'ASSISTANT_ACTION_GONE' }
   }
   if (action.expiresAt < new Date()) {
-    await db.update(assistantPendingActions).set({ status: 'expired', updatedAt: new Date() }).where(eq(assistantPendingActions.id, action.id))
-    return { ok: false, code: 'ASSISTANT_ACTION_EXPIRED' }
+    const expired = await db.update(assistantPendingActions).set({ status: 'expired', updatedAt: new Date() })
+      .where(and(eq(assistantPendingActions.id, action.id), eq(assistantPendingActions.status, 'pending'))).returning({ id: assistantPendingActions.id })
+    return { ok: false, code: expired.length ? 'ASSISTANT_ACTION_EXPIRED' : 'ASSISTANT_ACTION_GONE' }
   }
 
   const executor = confirmExecutors[action.toolName]
@@ -275,12 +276,19 @@ export async function confirmPendingAction(
   // ocolire a guard-ului nici pe calea confirmării).
   const feature = toolFeature(action.toolName)
   if (feature && !user.features.includes(feature)) {
-    await db
+    const expired = await db
       .update(assistantPendingActions)
       .set({ status: 'expired', updatedAt: new Date() })
-      .where(eq(assistantPendingActions.id, action.id))
-    return { ok: false, code: 'ASSISTANT_ACTION_NOT_ALLOWED', params: { feature } }
+      .where(and(eq(assistantPendingActions.id, action.id), eq(assistantPendingActions.status, 'pending')))
+      .returning({ id: assistantPendingActions.id })
+    return expired.length ? { ok: false, code: 'ASSISTANT_ACTION_NOT_ALLOWED', params: { feature } } : { ok: false, code: 'ASSISTANT_ACTION_GONE' }
   }
+
+  const claimed = await db.update(assistantPendingActions)
+    .set({ status: 'confirmed', updatedAt: new Date() })
+    .where(and(eq(assistantPendingActions.id, action.id), eq(assistantPendingActions.status, 'pending'), gt(assistantPendingActions.expiresAt, new Date())))
+    .returning({ id: assistantPendingActions.id })
+  if (!claimed.length) return { ok: false, code: 'ASSISTANT_ACTION_GONE' }
 
   let resultText: string
   try {
@@ -294,11 +302,6 @@ export async function confirmPendingAction(
   } catch (err) {
     resultText = tr('errors.assistant.actionFailed', { message: toolFailureText(err) })
   }
-
-  await db
-    .update(assistantPendingActions)
-    .set({ status: 'confirmed', updatedAt: new Date() })
-    .where(eq(assistantPendingActions.id, action.id))
 
   await db.insert(assistantMessages).values({
     conversationId: action.conversationId,
@@ -329,10 +332,12 @@ export async function rejectPendingAction(
 
   const author = await conversationOwner(action.conversationId)
 
-  await db
+  const claimed = await db
     .update(assistantPendingActions)
     .set({ status: 'rejected', updatedAt: new Date() })
-    .where(eq(assistantPendingActions.id, action.id))
+    .where(and(eq(assistantPendingActions.id, action.id), eq(assistantPendingActions.status, 'pending')))
+    .returning({ id: assistantPendingActions.id })
+  if (!claimed.length) return { ok: false, code: 'ASSISTANT_ACTION_GONE' }
 
   await db.insert(assistantMessages).values({
     conversationId: action.conversationId,

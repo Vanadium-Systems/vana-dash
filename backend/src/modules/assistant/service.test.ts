@@ -4,7 +4,8 @@
  * (necesită ANTHROPIC_API_KEY + apel real la API) — vezi verificarea live din raportul de sprint.
  */
 import { eq, inArray } from 'drizzle-orm'
-import { afterAll, describe, expect, it } from 'vitest'
+import { afterAll, describe, expect, it, vi } from 'vitest'
+import { confirmExecutors } from './tools/index.js'
 import { db } from '../../shared/db/client.js'
 import { assistantConversations, assistantMessages, assistantPendingActions, roles, users } from '../../shared/db/schema/index.js'
 
@@ -198,6 +199,42 @@ describe('confirmPendingAction / rejectPendingAction', () => {
         content: `${adminUserRow!.displayName} a respins această acțiune. Nu o executa și nu o repeta fără să întrebe din nou.`,
       },
     ])
+  })
+
+  it('claims a pending action once when confirmations race', async () => {
+    const conv = await makeConversation()
+    const [action] = await db.insert(assistantPendingActions).values({
+      conversationId: conv.id, toolName: 'test_race', toolInput: {}, toolUseId: 'toolu_race',
+      status: 'pending', expiresAt: new Date(Date.now() + 60_000),
+    }).returning()
+    const executor = vi.fn(async () => ({ ok: true }))
+    confirmExecutors.test_race = executor
+    try {
+      const results = await Promise.all([confirmPendingAction(admin, action!.id), confirmPendingAction(admin, action!.id)])
+      expect(results.filter((result) => result.ok)).toHaveLength(1)
+      expect(executor).toHaveBeenCalledTimes(1)
+      expect(await listConversationMessages(conv.id)).toHaveLength(1)
+    } finally {
+      delete confirmExecutors.test_race
+    }
+  })
+
+  it('claims a pending action once when confirm and reject race', async () => {
+    const conv = await makeConversation()
+    const [action] = await db.insert(assistantPendingActions).values({
+      conversationId: conv.id, toolName: 'test_race', toolInput: {}, toolUseId: 'toolu_mixed_race',
+      status: 'pending', expiresAt: new Date(Date.now() + 60_000),
+    }).returning()
+    const executor = vi.fn(async () => ({ ok: true }))
+    confirmExecutors.test_race = executor
+    try {
+      const results = await Promise.all([confirmPendingAction(admin, action!.id), rejectPendingAction(admin, action!.id)])
+      expect(results.filter((result) => result.ok)).toHaveLength(1)
+      expect(executor.mock.calls.length).toBeLessThanOrEqual(1)
+      expect(await listConversationMessages(conv.id)).toHaveLength(1)
+    } finally {
+      delete confirmExecutors.test_race
+    }
   })
 
   it('confirm/reject on an already-resolved action fails (no double-processing)', async () => {
