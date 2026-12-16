@@ -22,9 +22,9 @@ export const keysApi: KeysApi = {
       await api.post('/api/chat/keys/to-device', { senderDeviceId, messages: messages.slice(i, i + 500) })
     }
   },
-  pendingToDevice: (deviceId) => api.get(`/api/chat/keys/to-device?deviceId=${deviceId}`),
-  ackToDevice: async (deviceId, upToId) => {
-    await api.post('/api/chat/keys/to-device/ack', { deviceId, upToId })
+  pendingToDevice: (deviceId, afterId) => api.get(`/api/chat/keys/to-device?deviceId=${deviceId}&afterId=${afterId}`),
+  ackToDevice: async (deviceId, ids) => {
+    await api.post('/api/chat/keys/to-device/ack', { deviceId, ids })
   },
   putBackup: async (sessions) => {
     for (let i = 0; i < sessions.length; i += 200) {

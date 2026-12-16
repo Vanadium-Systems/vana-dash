@@ -350,6 +350,30 @@ describe('mesaje către dispozitive', () => {
     expect(after.json().data).toEqual([])
   })
 
+  it('selective acknowledgement preserves gaps and cannot delete another device queue', async () => {
+    const from = await device(ana)
+    const to = await device(ion)
+    const other = await device(maria)
+    for (const recipient of [to, to, other, to]) {
+      const sent = await call('POST', '/api/chat/keys/to-device', ana, {
+        senderDeviceId: from.id,
+        messages: [{ deviceId: recipient.id, messageType: 0, ciphertext: b64('opaque') }],
+      })
+      expect(sent.statusCode).toBe(200)
+    }
+    const queue = async (person: TestPerson, deviceId: string, query = '') =>
+      (await call('GET', `/api/chat/keys/to-device?deviceId=${deviceId}${query}`, person)).json().data as { id: number }[]
+    const items = await queue(ion, to.id)
+    const theirs = await queue(maria, other.id)
+    expect(items).toHaveLength(3)
+    expect(theirs).toHaveLength(1)
+    expect((await call('POST', '/api/chat/keys/to-device/ack', maria, { deviceId: to.id, ids: [items[0]!.id] })).statusCode).toBe(404)
+    expect((await call('POST', '/api/chat/keys/to-device/ack', ion, { deviceId: to.id, ids: [items[1]!.id, theirs[0]!.id] })).statusCode).toBe(200)
+    expect((await queue(ion, to.id)).map((item) => item.id)).toEqual([items[0]!.id, items[2]!.id])
+    expect(await queue(maria, other.id)).toEqual(theirs)
+    expect((await queue(ion, to.id, `&afterId=${items[0]!.id}`)).map((item) => item.id)).toEqual([items[2]!.id])
+  })
+
   it('A nu poate trimite cu dispozitivul lui B', async () => {
     const hers = await device(ion)
     const target = await device(maria)

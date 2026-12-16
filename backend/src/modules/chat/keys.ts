@@ -333,7 +333,7 @@ export async function sendToDevice(userId: string, senderDeviceId: string, items
   return [...new Set(rows.map((item) => owners.get(item.deviceId)!))]
 }
 
-export async function pendingToDevice(userId: string, deviceId: string, limit: number) {
+export async function pendingToDevice(userId: string, deviceId: string, limit: number, afterId: number) {
   await ownDevice(userId, deviceId)
   return db
     .select({
@@ -347,16 +347,15 @@ export async function pendingToDevice(userId: string, deviceId: string, limit: n
     })
     .from(toDeviceMessages)
     .innerJoin(userDevices, eq(userDevices.id, toDeviceMessages.senderDeviceId))
-    .where(eq(toDeviceMessages.recipientDeviceId, deviceId))
+    .where(and(eq(toDeviceMessages.recipientDeviceId, deviceId), gt(toDeviceMessages.id, afterId)))
     .orderBy(asc(toDeviceMessages.id))
     .limit(limit)
 }
 
-export async function ackToDevice(userId: string, deviceId: string, upToId: number) {
+export async function ackToDevice(userId: string, deviceId: string, ack: { upToId: number } | { ids: number[] }) {
   await ownDevice(userId, deviceId)
-  await db
-    .delete(toDeviceMessages)
-    .where(and(eq(toDeviceMessages.recipientDeviceId, deviceId), lte(toDeviceMessages.id, upToId)))
+  const selected = 'ids' in ack ? inArray(toDeviceMessages.id, ack.ids) : lte(toDeviceMessages.id, ack.upToId)
+  await db.delete(toDeviceMessages).where(and(eq(toDeviceMessages.recipientDeviceId, deviceId), selected))
 }
 
 /** Upserts encrypted session exports; an export from an earlier index replaces a later one. */

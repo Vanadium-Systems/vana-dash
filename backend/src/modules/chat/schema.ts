@@ -162,9 +162,13 @@ export const SendToDeviceSchema = z.object({
 export const PendingToDeviceQuerySchema = z.object({
   deviceId: z.string().uuid(),
   limit: z.coerce.number().int().min(1).max(200).default(100),
+  afterId: z.coerce.number().int().min(0).default(0),
 })
 
-export const AckToDeviceSchema = z.object({ deviceId: z.string().uuid(), upToId: z.number().int().positive() })
+export const AckToDeviceSchema = z.union([
+  z.object({ deviceId: z.string().uuid(), upToId: z.number().int().positive() }),
+  z.object({ deviceId: z.string().uuid(), ids: z.array(z.number().int().positive()).min(1).max(100) }),
+])
 
 export const PutBackupSchema = z.object({
   sessions: z
