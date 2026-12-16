@@ -6,6 +6,7 @@ import { t } from '@/shared/lib/i18n'
 import type { ChatAttachment, ChatConversation, ChatMessage, ChatReaction, ChatReceipt, ChatReplyPreview, RefType } from '@/shared/lib/types'
 import type { AttachmentKey } from './crypto/engine'
 import { decryptNow, rememberSent, seedPlainCache, useE2E } from './crypto/E2EProvider'
+import { listOutboxItems, putOutboxItem, removeOutboxItem } from './outbox-store'
 import { PAGE_SIZE, threadQueryOptions, type ThreadPage } from './thread-query'
 
 // The thread of one conversation. The latest page is a query, kept current by the stream. Older
@@ -74,6 +75,8 @@ export function useThreadMessages(conversationId: string | undefined) {
   const [loading, setLoading] = useState<'older' | 'newer' | 'jump' | null>(null)
   const detachedRef = useRef(detached)
   detachedRef.current = detached
+  const pendingRef = useRef(pending)
+  pendingRef.current = pending
   const queryKey = useMemo(() => ['chat', 'messages', conversationId ?? ''] as const, [conversationId])
   const base = `/api/chat/conversations/${conversationId}/messages`
 
@@ -95,7 +98,64 @@ export function useThreadMessages(conversationId: string | undefined) {
     setArrivedWhileDetached(0)
     setPending([])
     setOpenedReadId(undefined)
-  }, [conversationId])
+    if (!conversationId) return
+
+    let cancelled = false
+    void listOutboxItems(conversationId).then((items) => {
+      if (cancelled || items.length === 0) return
+      const deliveredIds = new Set(
+        queryClient
+          .getQueryData<ThreadPage>(queryKey)
+          ?.messages.map((m) => m.clientId)
+          .filter((id): id is string => Boolean(id)) ?? [],
+      )
+      const toRestore: PendingMessage[] = []
+      for (const item of items) {
+        if (deliveredIds.has(item.clientId)) {
+          void removeOutboxItem(item.clientId)
+          continue
+        }
+        const input: SendInput = {
+          body: item.text,
+          attachments: item.attachments ?? [],
+          replyTo: item.replyTo ?? null,
+          refs: item.refs,
+        }
+        toRestore.push({
+          clientId: item.clientId,
+          body: item.text,
+          attachments: input.attachments,
+          replyTo: input.replyTo ?? null,
+          createdAt: item.createdAt,
+          status: 'failed',
+          error: null,
+          input,
+        })
+      }
+      if (toRestore.length === 0) return
+      setPending((current) => {
+        const existing = new Set(current.map((m) => m.clientId))
+        return [...current, ...toRestore.filter((m) => !existing.has(m.clientId))]
+      })
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [conversationId, queryClient, queryKey])
+
+  // Drop restored outbox items once the server thread confirms delivery for their clientId.
+  useEffect(() => {
+    const serverMessages = query.data?.messages
+    if (!serverMessages || serverMessages.length === 0) return
+    const deliveredIds = new Set(serverMessages.map((m) => m.clientId).filter((id): id is string => Boolean(id)))
+    if (deliveredIds.size === 0) return
+    setPending((current) => {
+      const delivered = current.filter((m) => deliveredIds.has(m.clientId))
+      if (delivered.length === 0) return current
+      for (const m of delivered) void removeOutboxItem(m.clientId)
+      return current.filter((m) => !deliveredIds.has(m.clientId))
+    })
+  }, [query.data?.messages])
 
   /** Applies a change to one message wherever it is loaded. */
   const patchMessage = useCallback(
@@ -119,6 +179,9 @@ export function useThreadMessages(conversationId: string | undefined) {
               ? { ...current, messages: [...current.messages, event.message] }
               : current,
           )
+          if (event.message.clientId) {
+            void removeOutboxItem(event.message.clientId)
+          }
           if (detachedRef.current) setArrivedWhileDetached((count) => count + 1)
         }
         if (event.type === 'read') {
@@ -174,6 +237,7 @@ export function useThreadMessages(conversationId: string | undefined) {
     async (input: SendInput, retryId?: string): Promise<void> => {
       if (!conversationId) return
       const clientId = retryId ?? crypto.randomUUID()
+      const createdAt = new Date().toISOString()
       setPending((current) => [
         ...current.filter((m) => m.clientId !== clientId),
         {
@@ -181,12 +245,22 @@ export function useThreadMessages(conversationId: string | undefined) {
           body: input.body,
           attachments: input.attachments,
           replyTo: input.replyTo ?? null,
-          createdAt: new Date().toISOString(),
+          createdAt,
           status: 'sending',
           error: null,
           input,
         },
       ])
+      void putOutboxItem({
+        clientId,
+        conversationId,
+        text: input.body,
+        replyToId: input.replyTo?.id,
+        replyTo: input.replyTo ?? null,
+        attachments: input.attachments,
+        refs: input.refs,
+        createdAt,
+      })
       // Your own message always brings you to the end.
       if (detachedRef.current) returnToLatest()
 
@@ -223,6 +297,7 @@ export function useThreadMessages(conversationId: string | undefined) {
             : current,
         )
         setPending((current) => current.filter((m) => m.clientId !== clientId))
+        void removeOutboxItem(clientId)
         void queryClient.invalidateQueries({ queryKey: ['chat', 'conversations'] })
       } catch (err) {
         // Stays in the thread as "Not sent · Retry", not a toast that goes away.
@@ -245,6 +320,21 @@ export function useThreadMessages(conversationId: string | undefined) {
 
   const discard = useCallback((clientId: string) => {
     setPending((current) => current.filter((m) => m.clientId !== clientId))
+    void removeOutboxItem(clientId)
+  }, [])
+
+  // Automatically retry failed outbox messages when the browser regains connectivity.
+  const sendRef = useRef(send)
+  sendRef.current = send
+  useEffect(() => {
+    const handleOnline = () => {
+      const failed = pendingRef.current.filter((m) => m.status === 'failed')
+      for (const item of failed) {
+        void sendRef.current(item.input, item.clientId)
+      }
+    }
+    window.addEventListener('online', handleOnline)
+    return () => window.removeEventListener('online', handleOnline)
   }, [])
 
   const live = query.data
