@@ -37,6 +37,7 @@ import { NotificationBell } from '@/shared/components/layout/NotificationBell'
 import { ContentSkeleton } from '@/shared/components/layout/ShellSkeleton'
 import { BottomSheet } from '@/shared/components/ui/responsive-menu'
 import { prefetchPage } from '@/shared/lib/prefetch'
+import { finishNavTiming, startNavTiming } from '@/shared/lib/nav-timing'
 import { isPlainClick, markRouteCommitted, navigateWithTransition } from '@/shared/lib/view-transition'
 import { sessionUserName } from '@/shared/lib/types'
 import { rasina } from '@/shared/lib/rasina'
@@ -153,6 +154,7 @@ function useNavLinkProps() {
         onNavigate?.()
         if (!isPlainClick(e)) return
         e.preventDefault()
+        startNavTiming(to)
         navigateWithTransition(() => navigate(to))
       },
     }
@@ -274,7 +276,10 @@ export function AppLayout() {
     lastPath.current = location.pathname
   }, [location.key, location.pathname, navigationType])
 
-  useLayoutEffect(() => markRouteCommitted(), [location.pathname])
+  useLayoutEffect(() => {
+    markRouteCommitted()
+    finishNavTiming(location.pathname)
+  }, [location.pathname])
 
   // Token FCM al APK-ului (Contract C) — doar în shell-ul nativ, doar autentificat.
   useEffect(() => {

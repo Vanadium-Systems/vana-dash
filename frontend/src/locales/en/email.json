@@ -184,6 +184,15 @@
       "spam_other": "{{count}} conversations moved to Spam",
       "trash_one": "Conversation moved to Trash",
       "trash_other": "{{count}} conversations moved to Trash"
+    },
+    "bulk": {
+      "working": "Applying…",
+      "read_one": "Conversation marked as read",
+      "read_other": "{{count}} conversations marked as read",
+      "unread_one": "Conversation marked as unread",
+      "unread_other": "{{count}} conversations marked as unread",
+      "snoozed_one": "Conversation snoozed",
+      "snoozed_other": "{{count}} conversations snoozed"
     }
   },
   "thread": {

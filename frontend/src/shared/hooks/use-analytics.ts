@@ -53,6 +53,11 @@ export function useAnalytics(session: SessionPayload | null) {
   }, [config.data, userId, name, role, tenant])
 }
 
+/** No-op until PostHog is loaded, so without a saved key or before the shell mounts nothing is sent. */
+export function captureAnalytics(event: string, properties: Record<string, string | number>) {
+  client?.capture(event, properties)
+}
+
 /** On logout, so the next person on the same browser is not glued to the previous one. */
 export function resetAnalytics() {
   client?.reset()
