@@ -74,14 +74,16 @@ export const Composer = forwardRef<
   ComposerHandle,
   {
     conversationId: string
+    draftKey?: string
+    drafts?: Map<string, string>
     onSend: (input: { body: string; attachments: OutgoingAttachment[]; refs: RefInput[] }) => void
     replyTo?: ChatReplyPreview | null
     onCancelReply?: () => void
     onArrowUpEmpty?: () => void
     disabled?: boolean
   }
->(function Composer({ conversationId, onSend, replyTo, onCancelReply, onArrowUpEmpty, disabled }, ref) {
-  const [body, setBody] = useState('')
+>(function Composer({ conversationId, draftKey, drafts, onSend, replyTo, onCancelReply, onArrowUpEmpty, disabled }, ref) {
+  const [body, setBody] = useState(() => (draftKey ? drafts?.get(draftKey) ?? '' : ''))
   const [uploads, setUploads] = useState<PendingUpload[]>([])
   const [refs, setRefs] = useState<RefInput[]>([])
   const [pickerOpen, setPickerOpen] = useState(false)
@@ -196,10 +198,14 @@ export const Composer = forwardRef<
   }, [attachOpen])
 
   useEffect(() => {
-    setBody('')
+    setBody(draftKey ? drafts?.get(draftKey) ?? '' : '')
     setUploads([])
     setRefs([])
-  }, [conversationId])
+  }, [conversationId, draftKey, drafts])
+
+  useEffect(() => {
+    if (draftKey && drafts) drafts.set(draftKey, body)
+  }, [body, draftKey, drafts])
 
   const upload = async (localId: string, original: File) => {
     try {

@@ -1,5 +1,5 @@
 import { MessageSquarePlus, Users } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { Button } from '@/shared/components/ui/button'
 import { Checkbox } from '@/shared/components/ui/checkbox'
@@ -28,6 +28,7 @@ export function MessagesPage() {
   const { session } = useMe()
   const meId = session?.user.id ?? ''
   const [newOpen, setNewOpen] = useState(false)
+  const drafts = useRef(new Map<string, string>())
 
   // Pe desktop, la intrarea în pagină deschidem prima conversație în locul unui fir gol; după
   // Esc nu, altfel conversația din care tocmai ai ieșit s-ar redeschide imediat. Pe telefon
@@ -91,9 +92,10 @@ export function MessagesPage() {
         >
           {conversation ? (
             <ThreadView
-              key={conversation.id}
+              key={`${meId}:${conversation.id}`}
               conversation={conversation}
               meId={meId}
+              drafts={drafts.current}
               onBack={() => (routeState?.fromList ? navigate(-1) : navigate('/messages', { replace: true }))}
             />
           ) : missing ? (
