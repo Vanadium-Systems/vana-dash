@@ -6,6 +6,7 @@ import { defineConfig, type Plugin } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
 
 const require = createRequire(import.meta.url)
+const pkg = require('./package.json') as { version: string }
 
 function bundlePushDecrypt(): Plugin {
   return {
@@ -34,6 +35,8 @@ function bundlePushDecrypt(): Plugin {
 }
 
 export default defineConfig({
+  // The build that served the page, for analytics events; CI passes the commit.
+  define: { __APP_VERSION__: JSON.stringify(process.env.GITHUB_SHA?.slice(0, 7) ?? `${pkg.version}-${new Date().toISOString().slice(0, 10)}`) },
   plugins: [
     bundlePushDecrypt(),
     react(),
