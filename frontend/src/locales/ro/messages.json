@@ -103,7 +103,8 @@
     "reactionSummary_one": "{{emoji}} de la {{names}}",
     "reactionSummary_few": "{{emoji}} de la {{count}} oameni: {{names}}",
     "reactionSummary_other": "{{emoji}} de la {{count}} de oameni: {{names}}",
-    "forward": "Redirecționează"
+    "forward": "Redirecționează",
+    "createTask": "Creează task"
   },
   "reply": {
     "to": "Răspunzi lui {{name}}",
@@ -301,5 +302,16 @@
   "mentions": {
     "suggestions": "Membrii conversației",
     "you": "Te-a menționat"
+  },
+  "task": {
+    "title": "Creează task din mesaj",
+    "e2eWarning": "Textul mesajului iese din criptarea end-to-end odată salvat ca task și va fi stocat necriptat pe server, vizibil în fișa clientului.",
+    "client": "Client",
+    "titleField": "Titlu",
+    "description": "Descriere",
+    "clientSearch": "Caută client…",
+    "clientRequired": "Alege un client.",
+    "noClients": "Niciun client găsit.",
+    "confirm": "Creează task"
   }
 }

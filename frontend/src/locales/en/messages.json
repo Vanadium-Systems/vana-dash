@@ -97,7 +97,8 @@
     "reactWith": "React with {{emoji}}",
     "reactionSummary_one": "{{emoji}} from {{names}}",
     "reactionSummary_other": "{{emoji}} from {{count}} people: {{names}}",
-    "forward": "Forward"
+    "forward": "Forward",
+    "createTask": "Create task"
   },
   "reply": {
     "to": "Replying to {{name}}",
@@ -292,5 +293,16 @@
   "mentions": {
     "suggestions": "Conversation members",
     "you": "Mentioned you"
+  },
+  "task": {
+    "title": "Create task from message",
+    "e2eWarning": "The message text leaves end-to-end encryption once saved as a task and will be stored unencrypted on the server, visible on the client's sheet.",
+    "client": "Client",
+    "titleField": "Title",
+    "description": "Description",
+    "clientSearch": "Search client…",
+    "clientRequired": "Pick a client.",
+    "noClients": "No client found.",
+    "confirm": "Create task"
   }
 }
