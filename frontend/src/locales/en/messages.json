@@ -254,5 +254,21 @@
     "accept": "Answer",
     "decline": "Decline",
     "declinedBy": "{{name}} declined the call"
+  },
+  "voice": {
+    "record": "Record a voice note (hold, or tap to record hands-free)",
+    "send": "Send voice note",
+    "discard": "Discard recording",
+    "recording": "Recording",
+    "holdHint": "← slide to cancel · ↑ to lock",
+    "lockedHint": "Recording locked",
+    "denied": "The microphone is blocked. Allow access in the browser settings and try again.",
+    "noMic": "No microphone found.",
+    "micFailed": "Could not start the microphone.",
+    "unsupported": "This browser cannot record audio.",
+    "play": "Play voice note",
+    "pause": "Pause",
+    "seek": "Position in the voice note",
+    "speed": "Playback speed {{rate}}×, change"
   }
 }
