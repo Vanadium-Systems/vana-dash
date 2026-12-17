@@ -55,6 +55,8 @@ overrides:
   'puppeteer-core>ws': ^8.23.0
   # eslint@9, @capacitor/cli@8, and foreground-child pull cross-spawn@7.0.6; bump within ^7.
   'cross-spawn@>=7.0.0 <7.1.1': ^7.1.1
+  # firebase-admin -> @google-cloud/firestore -> google-gax -> @grpc/proto-loader pulls protobufjs@7.6.5.
+  'protobufjs@>=7.0.0 <7.6.6': ^7.6.6
 audit:
   ignore:
     # brace-expansion DoS, only reachable via vite-plugin-pwa's build-time
