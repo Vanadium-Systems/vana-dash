@@ -4,7 +4,8 @@
 # server, then into an R2 bucket with a retention lock: whoever gets root here can neither read nor
 # delete what was already sent. Runs as stefan (groups adm + systemd-journal), from cron.
 # Needs: age, curl >= 7.75 (--aws-sigv4), ~/.config/vana/audit-r2.env (R2_AUDIT_KEY_ID, R2_AUDIT_SECRET,
-# R2_AUDIT_BUCKET), and the R2 account id from the backend container.
+# R2_AUDIT_BUCKET), and the R2 account id from the backend container. IPv4 on purpose: the R2 token is
+# restricted to the server's IPv4 address and curl would otherwise go out over IPv6.
 set -eu
 AGE_RECIPIENT=age1cuulgy0thvfhu0adc6s4gcfdsy7rqk9dl4yzkv3axt82czulyq3sepqjgw
 . "$HOME/.config/vana/audit-r2.env"
@@ -21,7 +22,7 @@ tar -C "$WORK" -czf - . | age -r "$AGE_RECIPIENT" > "$WORK.tar.gz.age"
 trap 'rm -rf "$WORK" "$WORK.tar.gz.age"' EXIT
 
 KEY="dash/$DAY-$(hostname).tar.gz.age"
-curl --fail --silent --show-error --max-time 120 \
+curl -4 --fail --silent --show-error --max-time 120 \
   --aws-sigv4 "aws:amz:auto:s3" --user "$R2_AUDIT_KEY_ID:$R2_AUDIT_SECRET" \
   -H "x-amz-content-sha256: UNSIGNED-PAYLOAD" \
   --upload-file "$WORK.tar.gz.age" \
