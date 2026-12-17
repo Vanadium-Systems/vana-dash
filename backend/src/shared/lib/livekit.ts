@@ -41,15 +41,21 @@ export interface LiveKitSettingsView {
   configured: boolean
 }
 
+function stripTrailingSlashes(value: string): string {
+  let end = value.length
+  while (end > 0 && value.charCodeAt(end - 1) === 47) end -= 1
+  return value.slice(0, end)
+}
+
 export function toLiveKitHttpUrl(url: string): string {
-  const trimmed = url.trim().replace(/\/+$/, '')
+  const trimmed = stripTrailingSlashes(url.trim())
   if (trimmed.startsWith('wss://')) return `https://${trimmed.slice(6)}`
   if (trimmed.startsWith('ws://')) return `http://${trimmed.slice(5)}`
   return trimmed
 }
 
 export function normalizeLiveKitWsUrl(url: string): string {
-  const trimmed = url.trim().replace(/\/+$/, '')
+  const trimmed = stripTrailingSlashes(url.trim())
   if (trimmed.startsWith('https://')) return `wss://${trimmed.slice(8)}`
   if (trimmed.startsWith('http://')) return `ws://${trimmed.slice(7)}`
   return trimmed

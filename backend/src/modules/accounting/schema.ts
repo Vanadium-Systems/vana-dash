@@ -144,8 +144,8 @@ export const SpvMessageSaveBodySchema = z.object({
 
 // ── Supplier email rules & email invoice ingestion ───────────────────────────
 
-const SENDER_PATTERN_EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
-const SENDER_PATTERN_DOMAIN_RE = /^@[a-z0-9.-]+\.[a-z]{2,}$/
+const SENDER_PATTERN_EMAIL_RE = /^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+$/
+const SENDER_PATTERN_DOMAIN_RE = /^@[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,}$/
 
 export function isValidSenderPattern(value: string): boolean {
   const normalized = value.trim().toLowerCase()
