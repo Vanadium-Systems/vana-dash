@@ -73,9 +73,9 @@ overrides:
   '@capacitor/cli>tar': ^8.0.2
   # exceljs@4.4.0 (unmaintained) pulls unzipper@0.10.14; override to patched 0.12.5 (Zip Slip fix).
   'exceljs>unzipper': ^0.12.5
-  # Dependabot patch bumps (2026-12-17): vite RCE, react-router DoS/prototype pollution, semver ReDoS.
-  'vite@>=6.0.0 <6.4.6': ^6.4.6
-  'react-router@>=7.0.0 <7.18.5': ^7.18.5
+  # Dependabot patch bumps (2026-12-17): semver ReDoS. vite and react-router are bumped through
+  # frontend/package.json instead: an override on a frontend direct dep breaks the backend-only
+  # Docker install (ERR_PNPM_MISSING_PROJECT_OVERRIDE).
   'semver@>=6.0.0 <6.3.2': ^6.3.2
   'semver@>=7.0.0 <7.8.6': ^7.8.6
 audit:
