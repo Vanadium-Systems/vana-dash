@@ -1,3 +1,5 @@
+// First import on purpose: it patches dns.lookup before any other module opens a connection.
+import './shared/lib/egress-watch.js'
 import { buildServer } from './app.js'
 import { startAccountingAlertsJob } from './jobs/accounting-alerts.js'
 import { startArchiveMonthlyFoldersJob } from './jobs/archive-monthly-folders.js'
@@ -19,6 +21,7 @@ import { startContractNoticeJob } from './jobs/contract-notice.js'
 import { startChatCleanupJob } from './jobs/chat-cleanup.js'
 import { startCryptoPriceSyncJob } from './jobs/crypto-price-sync.js'
 import { startAssetsPriceSyncJob } from './jobs/assets-price-sync.js'
+import { startEgressWatchJob } from './jobs/egress-watch.js'
 import { startEmailReconcileJob } from './jobs/email-reconcile.js'
 import { startEmailSequenceRunnerJob } from './jobs/email-sequence-runner.js'
 import { startEmailScheduledSendsJob } from './jobs/email-scheduled-sends.js'
@@ -86,6 +89,7 @@ startProspectAutomationsJob()
 startTrashPurgeJob()
 startCallsCloseJob()
 startServer1AlertsJob()
+startEgressWatchJob()
 startBackupJob()
 startArchiveMonthlyFoldersJob()
 startCalendarRemindersJob()
