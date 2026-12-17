@@ -7,7 +7,7 @@ export type AssistantSseEvent =
   | { type: 'text_delta'; text: string }
   | { type: 'tool_call'; toolName: string }
   | { type: 'confirm_required'; actionId: string; toolName: string; toolInput: unknown; summary: string }
-  | { type: 'done' }
+  | { type: 'done'; outputTokens?: number; generationMs?: number }
   | { type: 'error'; error: ApiError }
 
 type WireEvent = Exclude<AssistantSseEvent, { type: 'error' }> | { type: 'error'; message: string; code?: string }

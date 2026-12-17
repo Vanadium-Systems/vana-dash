@@ -28,6 +28,7 @@
   "newConversation": "Conversație nouă",
   "intro": "Întreabă-mă orice despre platforme, financiare, facturi, email, calendar — sau cere-mi să fac ceva. Acțiunile importante primesc confirmarea ta înainte de execuție.",
   "thinking": "Se gândește…",
+  "tokensPerSecond": "{{value}} tokeni/s",
   "confirmNeeded": "Confirmare necesară — {{toolName}}",
   "approve": "Aprobă",
   "reject": "Respinge",

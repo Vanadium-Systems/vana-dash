@@ -28,6 +28,7 @@
   "newConversation": "New conversation",
   "intro": "Ask me anything about platforms, finances, invoices, email, calendar, or ask me to do something. Important actions get your confirmation before they run.",
   "thinking": "Thinking…",
+  "tokensPerSecond": "{{value}} tokens/s",
   "confirmNeeded": "Confirmation needed: {{toolName}}",
   "approve": "Approve",
   "reject": "Reject",

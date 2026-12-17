@@ -9,9 +9,10 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Textarea } from '@/shared/components/ui/textarea'
 import { api } from '@/shared/lib/api'
 import { cn } from '@/shared/lib/utils'
+import { useTokenSpeed } from './token-speed'
 import { postSse, type AssistantSseEvent } from './sse'
 import { ChatBubble, ToolLine, type BubbleMessage } from './ChatBubble'
-import { companyTimeZone, intlTag } from '@/shared/lib/format'
+import { formatNumber, companyTimeZone, intlTag } from '@/shared/lib/format'
 import { t } from '@/shared/lib/i18n'
 import { toastError } from '@/shared/lib/errors'
 import { useMe } from '@/shared/hooks/use-me'
@@ -142,6 +143,8 @@ export function AssistantPage() {
   const [liveText, setLiveText] = useState('')
   const [liveTools, setLiveTools] = useState<string[]>([])
   const [pendingConfirm, setPendingConfirm] = useState<PendingConfirm | null>(null)
+  const speed = useTokenSpeed()
+  const tokensPerSecond = speed.tokensPerSecond
   const scrollRef = useRef<HTMLDivElement>(null)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
 
@@ -226,6 +229,7 @@ export function AssistantPage() {
   }, [messages, liveText, liveTools, pendingConfirm])
 
   function handleEvent(event: AssistantSseEvent) {
+    speed.onEvent(event)
     if (event.type === 'text_delta') {
       setLiveText((text) => text + event.text)
     } else if (event.type === 'tool_call') {
@@ -273,6 +277,7 @@ export function AssistantPage() {
     setInput('')
     resizeTextarea()
     setIsStreaming(true)
+    speed.reset()
     try {
       // Draftul se materializează abia aici — la primul mesaj real.
       let convId = conversationId
@@ -297,6 +302,7 @@ export function AssistantPage() {
     const action = pendingConfirm
     setPendingConfirm(null)
     setIsStreaming(true)
+    speed.reset()
     try {
       await postSse(`/api/assistant/actions/${action.actionId}/${approve ? 'confirm' : 'reject'}`, undefined, handleEvent)
     } finally {
@@ -520,6 +526,10 @@ export function AssistantPage() {
                 <ToolLine tools={liveTools} />
                 <ChatBubble message={{ id: 'live', role: 'assistant', text: liveText }} streaming />
               </div>
+            ) : null}
+
+            {tokensPerSecond !== null ? (
+              <p className="tnum pl-8 text-xs text-muted-foreground">{t('assistant:tokensPerSecond', { value: formatNumber(Math.round(tokensPerSecond * 10) / 10) })}</p>
             ) : null}
 
             {isStreaming && !liveText && liveTools.length === 0 ? (

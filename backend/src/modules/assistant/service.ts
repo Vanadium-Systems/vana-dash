@@ -64,7 +64,7 @@ export type AssistantSseEvent =
   | { type: 'tool_call'; toolName: string }
   | { type: 'confirm_required'; actionId: string; toolName: string; toolInput: unknown; summary: string }
   | { type: 'entity_refs'; refs: EntityRef[] }
-  | { type: 'done' }
+  | { type: 'done'; outputTokens?: number; generationMs?: number }
   | { type: 'error'; code: string; message: string }
 
 /** The error event of a turn: our own errors keep their code, anything else is logged and gets `fallbackCode`. */
@@ -221,6 +221,14 @@ async function* driveTurn(
   let producedContent = false
   let spentInputTokens = 0
   let spentOutputTokens = 0
+  // Speed counter: only the time a turn spends producing text counts, from its first text
+  // delta to its turn_end, so tool runs and the wait for the first token do not lower the
+  // rate. shortcut: without provider usage a text delta counts as one token (llama-server
+  // streams about one token per delta), exact once usage arrives.
+  let turnStartedAt: number | null = null
+  let turnDeltas = 0
+  let timedOutputTokens = 0
+  let generationMs = 0
   try {
     for await (const event of provider.streamTurn({
       model: effectiveModel,
@@ -231,6 +239,8 @@ async function* driveTurn(
     })) {
       if (event.type === 'text_delta') {
         fullText += event.text
+        turnStartedAt ??= Date.now()
+        turnDeltas += 1
         yield { type: 'text_delta', text: event.text }
       }
       if (event.type === 'tool_call') yield { type: 'tool_call', toolName: event.toolName }
@@ -245,6 +255,14 @@ async function* driveTurn(
         spentInputTokens += event.usage?.inputTokens ?? 0
         spentOutputTokens += event.usage?.outputTokens ?? 0
         producedContent = true
+      }
+      if (event.type === 'turn_end') {
+        if (turnStartedAt !== null) {
+          generationMs += Date.now() - turnStartedAt
+          timedOutputTokens += event.usage?.outputTokens || turnDeltas
+        }
+        turnStartedAt = null
+        turnDeltas = 0
       }
       if (event.type === 'tool_results' && event.content.length > 0) {
         await db.insert(assistantMessages).values({ conversationId, role: 'user', content: event.content })
@@ -269,7 +287,7 @@ async function* driveTurn(
   // ca FE să poată pune chips dedesubtul mesajului live fără să reparseze textul.
   const refs = extractEntityRefs(fullText)
   if (refs.length > 0) yield { type: 'entity_refs', refs }
-  yield { type: 'done' }
+  yield generationMs > 0 ? { type: 'done', outputTokens: timedOutputTokens, generationMs } : { type: 'done' }
 }
 
 export async function confirmPendingAction(

@@ -8,8 +8,10 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Textarea } from '@/shared/components/ui/textarea'
 import { api } from '@/shared/lib/api'
 import { toastError } from '@/shared/lib/errors'
+import { formatNumber } from '@/shared/lib/format'
 import { t } from '@/shared/lib/i18n'
 import { ChatBubble, ToolLine, type BubbleMessage } from './ChatBubble'
+import { useTokenSpeed } from './token-speed'
 import { postSse, type AssistantSseEvent } from './sse'
 
 const INPUT_MAX_CHARS = 32_000
@@ -52,6 +54,8 @@ export function AssistantDock() {
   const [liveText, setLiveText] = useState('')
   const [liveTools, setLiveTools] = useState<string[]>([])
   const [pendingConfirm, setPendingConfirm] = useState<PendingConfirm | null>(null)
+  const speed = useTokenSpeed()
+  const tokensPerSecond = speed.tokensPerSecond
   // null = the default provider and model chosen in Settings.
   const [currentModel, setCurrentModel] = useState<string | null>(null)
   const models = useQuery({
@@ -95,6 +99,7 @@ export function AssistantDock() {
   if (isAssistantPage) return null
 
   function handleEvent(event: AssistantSseEvent) {
+    speed.onEvent(event)
     if (event.type === 'text_delta') {
       setLiveText((text) => text + event.text)
     } else if (event.type === 'tool_call') {
@@ -156,6 +161,7 @@ export function AssistantDock() {
     setInput('')
     resizeTextarea()
     setIsStreaming(true)
+    speed.reset()
     try {
       let convId = conversationId
       if (!convId) {
@@ -181,6 +187,7 @@ export function AssistantDock() {
     const action = pendingConfirm
     setPendingConfirm(null)
     setIsStreaming(true)
+    speed.reset()
     try {
       await postSse(`/api/assistant/actions/${action.actionId}/${approve ? 'confirm' : 'reject'}`, undefined, handleEvent)
     } catch (err) {
@@ -273,6 +280,10 @@ export function AssistantDock() {
                   <ToolLine tools={liveTools} />
                   <ChatBubble message={{ id: 'live', role: 'assistant', text: liveText }} streaming />
                 </div>
+              ) : null}
+
+              {tokensPerSecond !== null ? (
+                <p className="tnum pl-8 text-xs text-muted-foreground">{t('assistant:tokensPerSecond', { value: formatNumber(Math.round(tokensPerSecond * 10) / 10) })}</p>
               ) : null}
 
               {isStreaming && !liveText && liveTools.length === 0 ? (
