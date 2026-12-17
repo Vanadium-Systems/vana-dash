@@ -24,6 +24,7 @@ overrides:
   'gaxios>uuid': ^11.1.1
   'teeny-request>uuid': ^11.1.1
   'xcode>uuid': ^11.1.1
+  'exceljs>uuid': ^11.1.1
   # legacy esbuild-kit loader inside drizzle-kit, unused at runtime (drizzle-kit uses tsx).
   '@esbuild-kit/core-utils>esbuild': ^0.25.0
   # test-only vite instance pulled in via vitest's mocker peer dep — keep
