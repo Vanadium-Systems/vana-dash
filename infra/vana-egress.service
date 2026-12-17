@@ -1,0 +1,13 @@
+[Unit]
+Description=Outbound filter for Docker containers (vana-dash E15)
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/sbin/egress-firewall.sh apply
+ExecStop=/usr/local/sbin/egress-firewall.sh remove
+
+[Install]
+WantedBy=multi-user.target
