@@ -172,6 +172,10 @@ export function createOpenRouterProvider(options: OpenRouterProviderOptions): As
               stream: true,
               usage: { include: true },
               ...(options.maxTokens ? { max_tokens: options.maxTokens } : {}),
+              // The local models run on CPU at ~9 tokens/s: hidden reasoning made a one-line
+              // greeting take minutes. llama-server passes this to the chat template; templates
+              // without the variable ignore it.
+              ...(options.id === 'local' ? { chat_template_kwargs: { enable_thinking: false } } : {}),
               // Some OpenAI-compatible servers reject an empty tools array.
               ...(params.tools.length > 0
                 ? { tools: params.tools.map((t) => ({ type: 'function', function: { name: t.name, description: t.description, parameters: t.parameters } })) }
