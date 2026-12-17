@@ -10,7 +10,7 @@ vi.mock('../../shared/lib/email.js', () => ({ sendEmail: vi.fn(async () => {}) }
 
 import { buildServer } from '../../app.js'
 import { db } from '../../shared/db/client.js'
-import { apiTokens, assistantPendingActions, auditLog, emailMessages, emailThreads, prospectPeople, prospects, roles, users } from '../../shared/db/schema/index.js'
+import { apiTokens, archiveFiles, archiveFolders, assistantPendingActions, auditLog, emailMessages, emailThreads, prospectPeople, prospects, roles, users } from '../../shared/db/schema/index.js'
 import { sessionToken } from '../../shared/testing/session-token.js'
 
 const app = await buildServer()
@@ -78,6 +78,12 @@ afterAll(async () => {
   if (tokenIds.length) await db.delete(auditLog).where(inArray(auditLog.entityId, tokenIds))
   await db.delete(apiTokens).where(inArray(apiTokens.userId, userIds))
   await db.delete(auditLog).where(inArray(auditLog.entityId, userIds))
+  // Each person gets an Archive space on first touch; `archive_folders.owner_user_id` is restrict.
+  const folderIds = (await db.select({ id: archiveFolders.id }).from(archiveFolders).where(inArray(archiveFolders.ownerUserId, userIds))).map((row) => row.id)
+  if (folderIds.length) {
+    await db.delete(archiveFiles).where(inArray(archiveFiles.folderId, folderIds))
+    await db.delete(archiveFolders).where(inArray(archiveFolders.id, folderIds))
+  }
   if (prospectIds.length) await db.delete(prospects).where(inArray(prospects.id, prospectIds))
   await db.delete(users).where(inArray(users.id, userIds))
   await db.delete(roles).where(inArray(roles.id, roleIds))
