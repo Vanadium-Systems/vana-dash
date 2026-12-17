@@ -18,6 +18,7 @@ import { syncLocaleWithProfile, t } from '@/shared/lib/i18n'
 import { registerPageCode } from '@/shared/lib/prefetch'
 import type { FeatureKey } from '@/shared/lib/types'
 import { ShellSkeleton } from '@/shared/components/layout/ShellSkeleton'
+import { ConfirmProvider } from '@/shared/components/ui/confirm-dialog'
 
 const loadClientsPage = () => import('@/modules/clients/ClientsPage')
 const ClientsPage = lazy(() => loadClientsPage().then((m) => ({ default: m.ClientsPage })))
@@ -180,8 +181,9 @@ export function App() {
               badge-ul de mesaje necitite, iar un context nu ajunge la propria componentă — pus
               în shell, ar arunca la fiecare pagină. */}
           <Route element={<ChatStreamProvider><E2EProvider><ActiveCallProvider><Outlet /><ApprovalRequests /><IncomingCallOverlay /></ActiveCallProvider></E2EProvider></ChatStreamProvider>}>
-          {/* The call screen is full screen like a phone's: no sidebar, no bottom nav. */}
-          <Route path="/calls/:id" element={<RequireFeature feature={['apeluri.manage', 'mesaje.view']} page={t('common:nav.calls')}><CallRoomPage /></RequireFeature>} />
+          {/* The call screen is full screen like a phone's: no sidebar, no bottom nav. Outside AppLayout it
+              needs its own ConfirmProvider (useEndCall asks before ending for everyone). */}
+          <Route path="/calls/:id" element={<RequireFeature feature={['apeluri.manage', 'mesaje.view']} page={t('common:nav.calls')}><ConfirmProvider><CallRoomPage /></ConfirmProvider></RequireFeature>} />
           <Route element={<AppLayout />}>
             <Route path="/accounting" element={<RequireFeature feature="facturi.view" page={t('common:nav.invoices')}><LegacyAccountingTabs><AccountingPage /></LegacyAccountingTabs></RequireFeature>} />
             <Route path="/accounting/invoices/new" element={<RequireFeature feature="facturi.emitere" page={t('common:nav.invoices')}><InvoiceEditorPage /></RequireFeature>} />
