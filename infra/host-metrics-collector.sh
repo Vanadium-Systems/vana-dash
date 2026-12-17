@@ -211,10 +211,60 @@ elif [[ "$HOST_KEY" == "dash" ]]; then
 fi
 
 # -------------------------------------------------------------------------
+# Security fields (no root needed). The backend raises the alerts; this only reports.
+#  - ssh_logins_json: remote (pts) logins from the last ~2 minutes, from `last`.
+#  - listening_ports_json: TCP addresses in LISTEN state, from `ss`.
+#  - net_tx_bytes: cumulative bytes sent on the default-route interface (the backend diffs it).
+# A field that cannot be read is left out of the payload, so the backend learns nothing from it.
+# -------------------------------------------------------------------------
+extra_json=""
+
+if command -v last >/dev/null 2>&1; then
+  now_epoch="$(date +%s)"
+  login_entries=()
+  while read -r l_user l_tty l_ip l_time _rest; do
+    [[ "$l_tty" == pts/* ]] || continue
+    l_epoch="$(date -d "$l_time" +%s 2>/dev/null)" || continue
+    (( now_epoch - l_epoch <= 120 )) || continue
+    # Keep only characters that are safe inside the JSON string.
+    l_user="${l_user//[^A-Za-z0-9._@-]/}"
+    l_ip="${l_ip//[^0-9A-Fa-f:.]/}"
+    [[ -z "$l_user" || -z "$l_ip" ]] && continue
+    login_entries+=("{\"user\":\"$l_user\",\"ip\":\"$l_ip\",\"at\":\"$(date -u -d "@$l_epoch" +%Y-%m-%dT%H:%M:%SZ)\"}")
+  done < <(last -i --time-format iso -n 30 2>/dev/null)
+  extra_json+=",\"sshLogins\":[$(IFS=,; echo "${login_entries[*]:-}")]"
+else
+  log_err "the last command is not available, skipping sshLogins"
+fi
+
+if command -v ss >/dev/null 2>&1 && ss_out="$(ss -ltnH 2>/dev/null)"; then
+  port_entries=()
+  while read -r p_addr; do
+    p_addr="${p_addr//[^A-Za-z0-9.:%\[\]_-]/}"
+    [[ -n "$p_addr" ]] && port_entries+=("\"$p_addr\"")
+  done < <(awk '{ print $4 }' <<< "$ss_out" | sort -u)
+  extra_json+=",\"listeningPorts\":[$(IFS=,; echo "${port_entries[*]:-}")]"
+else
+  log_err "ss failed or is not available, skipping listeningPorts"
+fi
+
+default_iface="$(awk 'NR > 1 && $2 == "00000000" { print $1; exit }' /proc/net/route 2>/dev/null)"
+if [[ -n "$default_iface" ]]; then
+  net_tx_bytes="$(sed 's/:/ /' /proc/net/dev | awk -v i="$default_iface" '$1 == i { print $10 }')"
+  if [[ "$net_tx_bytes" =~ ^[0-9]+$ ]]; then
+    extra_json+=",\"netTxBytes\":$net_tx_bytes"
+  else
+    log_err "could not read the TX bytes of $default_iface from /proc/net/dev, skipping netTxBytes"
+  fi
+else
+  log_err "no default route interface found in /proc/net/route, skipping netTxBytes"
+fi
+
+# -------------------------------------------------------------------------
 # Build the request body and send it.
 # -------------------------------------------------------------------------
-body="$(printf '{"host":"%s","cpu_pct":%s,"ram_pct":%s,"disk_pct":%s,"containers":%s}' \
-  "$HOST_KEY" "$cpu_pct" "$ram_pct" "$disk_pct" "$containers_json")"
+body="$(printf '{"host":"%s","cpu_pct":%s,"ram_pct":%s,"disk_pct":%s,"containers":%s%s}' \
+  "$HOST_KEY" "$cpu_pct" "$ram_pct" "$disk_pct" "$containers_json" "$extra_json")"
 
 # The ingest token must never be a literal argv argument (any local user would see it in
 # `ps aux` or /proc/<pid>/cmdline). It goes through a short-lived curl config file, mode

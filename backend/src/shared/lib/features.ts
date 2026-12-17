@@ -500,7 +500,7 @@ export const FEATURES: FeatureDef[] = [
     key: 'setari.joburi',
     page: 'setari',
     ownerOnly: true,
-    routes: all('/api/settings/ops-jobs'),
+    routes: [...all('/api/settings/ops-jobs'), ...all('/api/monitoring/security-settings')],
   },
   {
     key: 'setari.analitica',

@@ -12,6 +12,7 @@ import { CryptoSettingsCard } from '@/modules/crypto/CryptoSettingsCard'
 import { AssetsSettingsCard } from '@/modules/assets/AssetsSettingsCard'
 import { CompanyProfileCard } from './CompanyProfileCard'
 import { ClientsSettings } from './clients/ClientsSettings'
+import { HostSecurityCard } from './HostSecurityCard'
 import { OpsJobsSettingsCard } from './OpsJobsSettingsCard'
 import { AnalyticsSettingsCard } from './AnalyticsSettingsCard'
 import { LiveKitSettingsCard } from './LiveKitSettingsCard'
@@ -63,6 +64,7 @@ export function SettingsPage() {
       {can('setari.firma') ? <CompanyProfileCard /> : null}
       {can('clienti.view') ? <ClientsSettings /> : null}
       {can('setari.joburi') ? <OpsJobsSettingsCard /> : null}
+      {can('setari.joburi') ? <HostSecurityCard /> : null}
       {can('setari.analitica') ? <AnalyticsSettingsCard /> : null}
       {can('setari.apeluri') ? <LiveKitSettingsCard /> : null}
       {can('setari.asistent') ? <AssistantProvidersCard /> : null}

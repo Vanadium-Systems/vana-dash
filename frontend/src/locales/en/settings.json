@@ -137,6 +137,11 @@
     "openSettings": "Open settings",
     "batteryNote": "On Samsung devices, set Battery → Unrestricted for this app, otherwise incoming calls in the background may be delayed or missed."
   },
+  "hostSecurity": {
+    "title": "Server security alerts",
+    "hint": "The server reports its SSH logins, listening ports and outbound traffic every minute. A first-seen login or port raises an alert; the first report after a deploy only learns what is already there.",
+    "egressLimit": "Outbound traffic alert, GiB per hour"
+  },
   "analytics": {
     "title": "Usage analytics (PostHog)",
     "hint": "With a project key the app sends PostHog dead clicks, rage clicks, errors and session recordings, with every text and every field masked. Without a key nothing loads. The default host is the EU one.",

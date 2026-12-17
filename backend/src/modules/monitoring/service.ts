@@ -5,6 +5,7 @@ import { db } from '../../shared/db/client.js'
 import { syncLog, systemAlertState, systemMetricsSnapshots } from '../../shared/db/schema/index.js'
 import { sendAlertEmail } from '../../shared/lib/email.js'
 import { tr } from '../../shared/lib/i18n.js'
+import { checkHostSecurity } from './host-security.js'
 
 // Track A: monitorizare server vana-dash — ingest, calcul semnale, motor de alertare
 // edge-triggered. Mirror după sistemul deja funcțional din recyclers_app
@@ -59,6 +60,9 @@ export interface IngestHostMetricsInput {
   ram_pct: number
   disk_pct: number
   containers: Record<string, string>
+  sshLogins?: { user: string; ip: string; at: string }[]
+  listeningPorts?: string[]
+  netTxBytes?: number
 }
 
 /** Persistă un snapshot brut, actualizează tile-ul "acum" în memorie, rulează verificarea
@@ -96,6 +100,13 @@ export async function ingestHostMetrics(input: IngestHostMetricsInput): Promise<
     diskPct: input.disk_pct,
     containersHealthy: input.containers,
   })
+
+  try {
+    await checkHostSecurity(input)
+  } catch (err) {
+    // Same as the signals below: the snapshot is saved, a security check must not fail the ingest.
+    console.error('[monitoring] host security check failed:', err)
+  }
 
   const signals = await computeAllSignals()
   for (const signal of signals) {

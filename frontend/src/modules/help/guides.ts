@@ -1094,6 +1094,25 @@ const SOURCES: GuideSource[] = [
     ],
   },
   {
+    id: 'alerte-securitate-server',
+    route: '/settings',
+    feature: 'setari.joburi',
+    title: {
+      ro: 'Alertele de securitate de pe server',
+      en: 'Server security alerts',
+    },
+    summary: {
+      ro: 'Un login SSH sau un port în ascultare văzut prima dată, și traficul de ieșire peste limită, ridică o alertă. La Setări → Alerte de securitate pe server alegi limita de trafic, în GiB pe oră.',
+      en: 'A first-seen SSH login or listening port, and outbound traffic over the limit, raise an alert. Under Settings → Server security alerts you set the traffic limit, in GiB per hour.',
+    },
+    steps: [
+      {
+        ro: 'Pune limita în GiB pe oră (implicit 1) și salvează. Se aplică la următorul raport al serverului.',
+        en: 'Enter the limit in GiB per hour (default 1) and save. It applies from the server\'s next report.',
+      },
+    ],
+  },
+  {
     id: 'analitica',
     route: '/settings',
     feature: 'setari.analitica',

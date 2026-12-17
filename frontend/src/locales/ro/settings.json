@@ -137,6 +137,11 @@
     "openSettings": "Deschide setările",
     "batteryNote": "Pe Samsung, setează Baterie → Fără restricții pentru această aplicație, altfel apelurile primite în fundal pot întârzia sau nu mai sună."
   },
+  "hostSecurity": {
+    "title": "Alerte de securitate pe server",
+    "hint": "Serverul raportează în fiecare minut login-urile SSH, porturile în ascultare și traficul de ieșire. Un login sau un port văzut prima dată ridică o alertă; primul raport de după un deploy doar învață ce există deja.",
+    "egressLimit": "Alertă de trafic de ieșire, GiB pe oră"
+  },
   "analytics": {
     "title": "Analitica de utilizare (PostHog)",
     "hint": "Cu o cheie de proiect, aplicația trimite la PostHog click-urile fără efect, click-urile repetate, erorile și înregistrări ale sesiunilor, cu tot textul și toate câmpurile mascate. Fără cheie nu se încarcă nimic. Gazda implicită e cea din UE.",

@@ -1275,6 +1275,22 @@ with real money.
 | POST | `/api/settings/livekit/test` | Verify LiveKit Cloud connection against RoomService (`listRooms`) |
 | GET | `/api/analytics/client-config` | Any signed-in person: `{ key, host }` or `null` when PostHog is off |
 
+## Host monitoring
+
+| Method | Route | Description |
+|---|---|---|
+| POST | `/api/monitoring/host-metrics` | Sent by `infra/host-metrics-collector.sh` every minute, with the `X-Ingest-Token` header. `{ host?: 'dash'\|'server-1', cpu_pct, ram_pct, disk_pct, containers, sshLogins?, listeningPorts?, netTxBytes? }` |
+| GET | `/api/monitoring/security-settings` | `{ egressGiBPerHour }`, default 1 (`setari.joburi`) |
+| PUT | `/api/monitoring/security-settings` | `{ egressGiBPerHour }`, a positive number |
+
+The three last fields of the ingest are optional (an older collector keeps working) and only act for `host: 'dash'`:
+
+- `sshLogins`: `[{ user, ip, at }]`, the remote (pts) logins of the last ~2 minutes. A (user, ip) pair not seen before raises a `warning` alert.
+- `listeningPorts`: `["0.0.0.0:22", …]`, the TCP addresses in LISTEN state. An address not seen before raises a `critical` alert.
+- `netTxBytes`: the cumulative bytes sent on the default-route interface. The backend sums the differences over the last hour and raises a `warning` alert above the limit, at most once an hour; a value lower than the previous one (reboot) skips that interval.
+
+The first payload that carries `sshLogins` or `listeningPorts` only learns what exists, with no alert. The body is strict: deploy the backend before the new collector.
+
 ## Support
 
 Tickets to whoever runs the installation. `/api/support/*` belongs to any active person and

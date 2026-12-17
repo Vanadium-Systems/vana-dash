@@ -2,7 +2,8 @@ import type { FastifyInstance } from 'fastify'
 import type { ZodTypeProvider } from 'fastify-type-provider-zod'
 import { config } from '../../shared/config.js'
 import { requireIngestToken } from '../../shared/middleware/auth.js'
-import { HealthSignalsQuerySchema, HostMetricsIngestSchema } from './schema.js'
+import { getHostSecuritySettings, setHostSecuritySettings } from './host-security.js'
+import { HealthSignalsQuerySchema, HostMetricsIngestSchema, HostSecuritySettingsSchema } from './schema.js'
 import { getHealthSignalsSummary, ingestHostMetrics, SIGNAL_LABELS } from './service.js'
 
 export async function monitoringRoutes(app: FastifyInstance) {
@@ -21,6 +22,19 @@ export async function monitoringRoutes(app: FastifyInstance) {
     async (req) => {
       await ingestHostMetrics(req.body)
       return { success: true }
+    },
+  )
+
+  // Threshold of the outbound-traffic alert, edited in Settings (feature setari.joburi).
+  server.get('/api/monitoring/security-settings', { preHandler: [app.authenticate] }, async () => {
+    return { success: true, data: await getHostSecuritySettings() }
+  })
+
+  server.put(
+    '/api/monitoring/security-settings',
+    { preHandler: [app.authenticate], schema: { body: HostSecuritySettingsSchema } },
+    async (req) => {
+      return { success: true, data: await setHostSecuritySettings(req.body) }
     },
   )
 
