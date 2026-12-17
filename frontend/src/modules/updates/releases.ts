@@ -25,6 +25,15 @@ export interface Release {
 
 const SOURCES: ReleaseSource[] = [
   {
+    publishedAt: '2026-12-17T16:05:00+02:00',
+    title: { ro: 'Alegi modelul și din butonul de asistent', en: 'Pick the model from the assistant button too' },
+    body: {
+      ro: 'Butonul de asistent din colț are acum lista de modele din Setări, ca pagina Asistent. Pe Mesaje butonul nu mai apare, ca să nu acopere trimiterea.',
+      en: 'The assistant button in the corner now has the model list from Settings, like the Assistant page. It no longer shows on Messages, so it does not cover the send button.',
+    },
+    features: ['asistent.view'],
+  },
+  {
     publishedAt: '2026-12-17T08:00:00+02:00',
     title: {
       ro: 'Tema întunecată nouă, apeluri pe tot ecranul, note vocale și un card „Azi”',

@@ -566,7 +566,8 @@ export function AppLayout() {
       </div>
       <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} />
       <ShortcutsHelp />
-      {can('asistent.view') ? <AssistantDock /> : null}
+      {/* Hidden on Messages: the floating button covers the composer's send button. */}
+      {can('asistent.view') && !location.pathname.startsWith('/messages') ? <AssistantDock /> : null}
       <PasswordConfirmProvider />
     </div>
     </ConfirmProvider>

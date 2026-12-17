@@ -1,9 +1,10 @@
-import { useQueryClient } from '@tanstack/react-query'
-import { Check, Maximize2, RotateCcw, Send, Sparkles, X } from 'lucide-react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { Bot, Check, Maximize2, RotateCcw, Send, Sparkles, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { Button } from '@/shared/components/ui/button'
 import { Card, CardContent } from '@/shared/components/ui/card'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/shared/components/ui/dropdown-menu'
 import { Textarea } from '@/shared/components/ui/textarea'
 import { api } from '@/shared/lib/api'
 import { toastError } from '@/shared/lib/errors'
@@ -15,6 +16,12 @@ const INPUT_MAX_CHARS = 32_000
 
 interface ConversationRow {
   id: string
+}
+
+interface AssistantModel {
+  id: string
+  label: string
+  provider: 'anthropic' | 'openrouter' | 'local'
 }
 
 interface PendingConfirm {
@@ -45,6 +52,13 @@ export function AssistantDock() {
   const [liveText, setLiveText] = useState('')
   const [liveTools, setLiveTools] = useState<string[]>([])
   const [pendingConfirm, setPendingConfirm] = useState<PendingConfirm | null>(null)
+  // null = the default provider and model chosen in Settings.
+  const [currentModel, setCurrentModel] = useState<string | null>(null)
+  const models = useQuery({
+    queryKey: ['assistant', 'models'],
+    queryFn: () => api.get<AssistantModel[]>('/api/assistant/models'),
+    enabled: open,
+  })
   const scrollRef = useRef<HTMLDivElement>(null)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   const liveToolsRef = useRef(liveTools)
@@ -125,6 +139,16 @@ export function AssistantDock() {
     el.style.height = `${Math.min(el.scrollHeight, 6 * 24)}px`
   }
 
+  async function changeModel(model: AssistantModel) {
+    setCurrentModel(model.id)
+    if (!conversationId) return
+    try {
+      await api.patch(`/api/assistant/conversations/${conversationId}`, { model: model.id, provider: model.provider })
+    } catch (err) {
+      toastError(err)
+    }
+  }
+
   async function sendMessage() {
     const text = input.trim()
     if (!text || isStreaming) return
@@ -135,7 +159,11 @@ export function AssistantDock() {
     try {
       let convId = conversationId
       if (!convId) {
-        const conv = await api.post<ConversationRow>('/api/assistant/conversations', {})
+        const provider = models.data?.find((m) => m.id === currentModel)?.provider
+        const conv = await api.post<ConversationRow>(
+          '/api/assistant/conversations',
+          currentModel ? { model: currentModel, ...(provider ? { provider } : {}) } : {},
+        )
         convId = conv.id
         setConversationId(convId)
       }
@@ -178,6 +206,24 @@ export function AssistantDock() {
                 {location.pathname}
               </span>
               <div className="ml-auto flex items-center gap-0.5">
+                <DropdownMenu>
+                  <DropdownMenuTrigger
+                    className="inline-flex h-7 max-w-36 items-center gap-1 rounded-md px-2 text-xs text-muted-foreground hover:bg-accent hover:text-accent-foreground"
+                  >
+                    <Bot className="h-3.5 w-3.5 shrink-0" />
+                    <span className="truncate">
+                      {models.data?.find((m) => m.id === currentModel)?.label ?? t('assistant:defaultModel')}
+                    </span>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end">
+                    {models.data?.map((m) => (
+                      <DropdownMenuItem key={`${m.provider}:${m.id}`} onClick={() => void changeModel(m)}>
+                        {m.id === currentModel ? <Check className="h-4 w-4" /> : <span className="w-4" />}
+                        {m.label}
+                      </DropdownMenuItem>
+                    ))}
+                  </DropdownMenuContent>
+                </DropdownMenu>
                 <Button
                   type="button"
                   variant="ghost"
