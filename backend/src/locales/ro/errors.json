@@ -411,6 +411,8 @@
     "sendFailed": "Trimitere eșuată",
     "messageInsertFailedForward": "email_messages insert nu a returnat nimic (forward)",
     "threadNotFound": "Thread inexistent",
+    "aiOff": "AI-ul local pentru email nu este configurat.",
+    "aiOffline": "Modelul AI local este offline sau nu a răspuns la timp.",
     "threadNoInbound": "Thread fără niciun mesaj primit — nu există destinatar de răspuns",
     "messageInsertFailed": "email_messages insert nu a returnat nimic",
     "messageInsertFailedCompose": "email_messages insert nu a returnat nimic (mirror Compose)",

@@ -19,6 +19,7 @@ import {
   ThreadsQuerySchema,
 } from './inbound-schema.js'
 import * as inboundService from './inbound-service.js'
+import * as emailAiService from './email-ai-service.js'
 import * as scheduled from './scheduled-send.js'
 import { sendErrorReply } from './send-guard.js'
 import { recordEngagementEvent, updateSendStatusFromWebhook, type DeliveryStatus } from './service.js'
@@ -189,7 +190,7 @@ export async function emailInboundRoutes(app: FastifyInstance) {
       schema: { body: CloudflareInboundWebhookSchema },
     },
     async (req) => {
-      await inboundService.processCloudflareInboundWebhookEvent(req.body)
+      await inboundService.processCloudflareInboundWebhookEvent(req.body, req.log)
       return { success: true }
     },
   )
@@ -238,6 +239,46 @@ export async function emailInboundRoutes(app: FastifyInstance) {
       // Only a contact point that matches a participant ties a thread to a client; no match, no link.
       const prospects = await findVisibleProspectsByAddresses(req.me, result.thread.participants)
       return { success: true, data: { ...result, prospects } }
+    },
+  )
+
+  server.post(
+    '/api/email/threads/:id/ai/summarize',
+    { preHandler: [app.authenticate], schema: { params: ThreadIdParamsSchema } },
+    async (req, reply) => {
+      if (!emailAiService.isEmailAiConfigured()) {
+        return fail(reply, 503, 'EMAIL_AI_OFF', { message: tr('errors.email.aiOff') })
+      }
+      try {
+        const result = await emailAiService.summarizeThreadForUser(req.me, req.params.id)
+        if (!result) return fail(reply, 404, 'EMAIL_THREAD_NOT_FOUND')
+        return { success: true, data: result }
+      } catch (err) {
+        if (err instanceof emailAiService.EmailAiOfflineError) {
+          return fail(reply, 503, 'EMAIL_AI_OFFLINE', { message: tr('errors.email.aiOffline') })
+        }
+        throw err
+      }
+    },
+  )
+
+  server.post(
+    '/api/email/threads/:id/ai/classify',
+    { preHandler: [app.authenticate], schema: { params: ThreadIdParamsSchema } },
+    async (req, reply) => {
+      if (!emailAiService.isEmailAiConfigured()) {
+        return fail(reply, 503, 'EMAIL_AI_OFF', { message: tr('errors.email.aiOff') })
+      }
+      try {
+        const result = await emailAiService.classifyThreadForUser(req.me, req.params.id)
+        if (!result) return fail(reply, 404, 'EMAIL_THREAD_NOT_FOUND')
+        return { success: true, data: result }
+      } catch (err) {
+        if (err instanceof emailAiService.EmailAiOfflineError) {
+          return fail(reply, 503, 'EMAIL_AI_OFFLINE', { message: tr('errors.email.aiOffline') })
+        }
+        throw err
+      }
     },
   )
 

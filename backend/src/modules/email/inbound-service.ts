@@ -1,4 +1,5 @@
 import { and, asc, desc, eq, inArray, isNull, or, sql, type SQL } from 'drizzle-orm'
+import type { FastifyBaseLogger } from 'fastify'
 import { foldDiacritics, foldedIlike } from '../../shared/lib/text.js'
 import type { z } from 'zod'
 import { db } from '../../shared/db/client.js'
@@ -40,6 +41,7 @@ import { emitProspectEvent } from '../../shared/lib/prospect-events.js'
 import { findProspectIdsByAddress } from '../../shared/lib/prospect-contact-status.js'
 import { qualified } from '../../shared/lib/sql-fx.js'
 import { tryIngestSupplierEmailMessage } from '../accounting/supplier-email.js'
+import { enqueueEmailClassification, isEmailAiConfigured } from './email-ai-service.js'
 
 // Ingest of mail received through Cloudflare Email Routing, plus the replies sent on an
 // existing thread. Threads are matched on the normalized subject and a shared outside participant.
@@ -235,7 +237,7 @@ async function persistCloudflareAttachment(
  * (Cloudflare Email Routing nu retrimite la eșec — regula #7 CLAUDE.md, handler-ul NU aruncă
  * mai departe din ruta webhook, vezi routes.ts).
  */
-export async function ingestCloudflareInboundEmail(data: CloudflareInboundPayload): Promise<boolean> {
+export async function ingestCloudflareInboundEmail(data: CloudflareInboundPayload, log?: FastifyBaseLogger): Promise<boolean> {
   if (data.messageId) {
     const [existing] = await db
       .select({ id: emailMessages.id })
@@ -343,6 +345,16 @@ export async function ingestCloudflareInboundEmail(data: CloudflareInboundPayloa
     }
   }
 
+  if (isEmailAiConfigured()) {
+    enqueueEmailClassification(
+      thread.tenantId,
+      thread.id,
+      message.id,
+      { from: data.from, subject: data.subject, bodyText: bodyText ?? '' },
+      log,
+    )
+  }
+
   return true
 }
 
@@ -350,24 +362,24 @@ export async function ingestCloudflareInboundEmail(data: CloudflareInboundPayloa
  * Punct de intrare din ruta webhook Cloudflare. Loghează în `sync_log` (jobKey
  * `email:cloudflare-inbound`), la fel ca fluxul Resend — nu aruncă niciodată mai departe.
  */
-export async function processCloudflareInboundWebhookEvent(data: CloudflareInboundPayload): Promise<void> {
-  const [log] = await db.insert(syncLog).values({ jobKey: 'email:cloudflare-inbound', status: 'RUNNING' }).returning()
+export async function processCloudflareInboundWebhookEvent(data: CloudflareInboundPayload, log?: FastifyBaseLogger): Promise<void> {
+  const [syncRow] = await db.insert(syncLog).values({ jobKey: 'email:cloudflare-inbound', status: 'RUNNING' }).returning()
 
   try {
-    const inserted = await ingestCloudflareInboundEmail(data)
-    if (log) {
+    const inserted = await ingestCloudflareInboundEmail(data, log)
+    if (syncRow) {
       await db
         .update(syncLog)
         .set({ status: 'SUCCESS', recordsSync: inserted ? 1 : 0, finishedAt: new Date() })
-        .where(eq(syncLog.id, log.id))
+        .where(eq(syncLog.id, syncRow.id))
     }
   } catch (err) {
     console.error(`[email] procesare webhook Cloudflare inbound eșuată: ${String(err)}`)
-    if (log) {
+    if (syncRow) {
       await db
         .update(syncLog)
         .set({ status: 'FAILED', errorMessage: String(err), finishedAt: new Date() })
-        .where(eq(syncLog.id, log.id))
+        .where(eq(syncLog.id, syncRow.id))
     }
   }
 }

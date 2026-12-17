@@ -827,6 +827,20 @@
       "when": 1797461893348,
       "tag": "0117_booking_date_overrides",
       "breakpoints": true
+    },
+    {
+      "idx": 118,
+      "version": "7",
+      "when": 1797510000000,
+      "tag": "0118_voice_note_transcript",
+      "breakpoints": true
+    },
+    {
+      "idx": 119,
+      "version": "7",
+      "when": 1797511000000,
+      "tag": "0119_email_thread_ai",
+      "breakpoints": true
     }
   ]
 }

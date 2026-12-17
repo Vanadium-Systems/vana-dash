@@ -638,5 +638,16 @@
     "summaryRemaining": "{{remaining}} / {{cap}} rămase azi",
     "summaryTotal": "Total disponibil azi: {{remaining}} / {{cap}}",
     "summaryNoneActive": "Nicio cutie activă cu plafon disponibil azi."
+  },
+  "ai": {
+    "summarize": "Rezumă",
+    "summarizing": "Se rezumă…",
+    "summaryTitle": "Rezumat",
+    "category": {
+      "lead": "Lead",
+      "support": "Suport",
+      "invoice": "Factură",
+      "noise": "Zgomot"
+    }
   }
 }

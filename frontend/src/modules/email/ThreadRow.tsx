@@ -261,6 +261,11 @@ export function ThreadRow({
           {thread.attachments.length > 2 ? <span className="text-xs text-muted-foreground">+{thread.attachments.length - 2}</span> : null}
         </span>
         {thread.attachments.length > 0 ? <Paperclip className="hidden h-3.5 w-3.5 shrink-0 text-muted-foreground sm:block lg:hidden" aria-label={t('email:list.hasAttachment')} /> : null}
+        {thread.aiCategory ? (
+          <span className="hidden shrink-0 rounded bg-muted px-1.5 py-0.5 text-xs text-muted-foreground sm:inline">
+            {t(`email:ai.category.${thread.aiCategory}`)}
+          </span>
+        ) : null}
         {folderKey ? <span className="hidden shrink-0 rounded bg-muted px-1.5 py-0.5 text-xs text-muted-foreground sm:inline">{t(folderKey)}</span> : null}
         {mailboxLabel ? (
           <span className="hidden max-w-28 shrink-0 truncate text-xs text-muted-foreground xl:inline" title={t('email:list.receivedOn', { toAddress: thread.toAddress ?? '' })}>

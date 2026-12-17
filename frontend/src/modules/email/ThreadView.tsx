@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Archive, ArrowLeft, ChevronDown, ChevronLeft, ChevronRight, Download, FileText, Forward, Image as ImageIcon, ListPlus, MessageSquareShare, MoreHorizontal, Paperclip, Receipt, Reply, ReplyAll, ShieldAlert, Star, Trash2 } from 'lucide-react'
+import { Archive, ArrowLeft, ChevronDown, ChevronLeft, ChevronRight, Download, FileText, Forward, Image as ImageIcon, ListPlus, MessageSquareShare, MoreHorizontal, Paperclip, Receipt, Reply, ReplyAll, ShieldAlert, Sparkles, Star, Trash2 } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
@@ -228,6 +228,13 @@ export function ThreadView({
       void queryClient.invalidateQueries({ queryKey: ['email', 'threads', threadId] })
     },
   })
+  const summarize = useMutation({
+    mutationFn: () => api.post<{ summary: string; cached: boolean; updatedAt: string | null }>(`/api/email/threads/${threadId}/ai/summarize`, {}),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['email', 'threads', threadId] })
+    },
+    onError: (err) => toastError(err),
+  })
 
   // Newest first, as the API returns them.
   const messages = useMemo(() => detail.data?.messages ?? [], [detail.data])
@@ -351,6 +358,16 @@ export function ThreadView({
             {actions}
           </ResponsiveMenuContent>
         </ResponsiveMenu>
+        <Button
+          variant="ghost"
+          size="sm"
+          disabled={summarize.isPending}
+          onClick={() => summarize.mutate()}
+          title={t('email:ai.summarize')}
+        >
+          <Sparkles className="h-4 w-4" />
+          <span className="hidden sm:inline">{summarize.isPending ? t('email:ai.summarizing') : t('email:ai.summarize')}</span>
+        </Button>
         {canShare && quote ? (
           <Button
             variant="ghost"
@@ -430,6 +447,15 @@ export function ThreadView({
             </div>
           )
         )
+      ) : null}
+      {thread.aiSummary ? (
+        <div className="mb-3 rounded-md border bg-muted/40 p-3 text-sm">
+          <div className="mb-1 flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+            <Sparkles className="h-3.5 w-3.5" />
+            <span>{t('email:ai.summaryTitle')}</span>
+          </div>
+          <p className="whitespace-pre-wrap text-foreground">{thread.aiSummary}</p>
+        </div>
       ) : null}
       <div ref={messagesRef} className="divide-y border-y">
         {items.map((item) => {

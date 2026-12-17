@@ -409,6 +409,8 @@
     "sendFailed": "Sending failed",
     "messageInsertFailedForward": "Inserting the message returned nothing (forward)",
     "threadNotFound": "The thread does not exist",
+    "aiOff": "Local email AI is not configured.",
+    "aiOffline": "The local AI model is offline or timed out.",
     "threadNoInbound": "The thread has no received message; there is nobody to reply to",
     "messageInsertFailed": "Inserting the message returned nothing",
     "messageInsertFailedCompose": "Inserting the message returned nothing (Compose mirror)",

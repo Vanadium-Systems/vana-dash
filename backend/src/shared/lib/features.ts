@@ -229,6 +229,8 @@ export const FEATURES: FeatureDef[] = [
     page: 'email',
     routes: [
       ...read('/api/email/threads'),
+      ...write('/api/email/threads/:id/ai/summarize'),
+      ...write('/api/email/threads/:id/ai/classify'),
       ...all('/api/email/unread-counts'),
       ...read('/api/email/sender-options'),
       ...read('/api/email/attachments'),

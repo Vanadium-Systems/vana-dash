@@ -224,6 +224,7 @@ export const config = {
   localAi: {
     baseUrl: process.env.LOCAL_AI_BASE_URL ?? '',
     apiKey: process.env.LOCAL_AI_API_KEY ?? '',
+    emailModel: process.env.LOCAL_AI_EMAIL_MODEL || 'qwen3.5-4b',
     timeoutMs: Number(process.env.LOCAL_AI_TIMEOUT_MS ?? 1_800_000),
     maxTokens: Number(process.env.LOCAL_AI_MAX_TOKENS ?? 1500),
   },

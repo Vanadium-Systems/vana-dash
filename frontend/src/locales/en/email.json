@@ -623,5 +623,16 @@
     "summaryRemaining": "{{remaining}} / {{cap}} left today",
     "summaryTotal": "Total left today: {{remaining}} / {{cap}}",
     "summaryNoneActive": "No active mailbox with remaining capacity today."
+  },
+  "ai": {
+    "summarize": "Summarize",
+    "summarizing": "Summarizing…",
+    "summaryTitle": "Summary",
+    "category": {
+      "lead": "Lead",
+      "support": "Support",
+      "invoice": "Invoice",
+      "noise": "Noise"
+    }
   }
 }
