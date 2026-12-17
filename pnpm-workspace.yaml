@@ -63,6 +63,8 @@ overrides:
   # @capacitor/cli@8.5.3 (dev-only Android CLI) pulls tar@7.5.22; @capacitor/cli@9 is a major
   # bump that would mismatch @capacitor/core@8, so override tar to ^8.0.2.
   '@capacitor/cli>tar': ^8.0.2
+  # exceljs@4.4.0 (unmaintained) pulls unzipper@0.10.14; override to patched 0.12.5 (Zip Slip fix).
+  'exceljs>unzipper': ^0.12.5
 audit:
   ignore:
     # brace-expansion DoS, only reachable via vite-plugin-pwa's build-time
