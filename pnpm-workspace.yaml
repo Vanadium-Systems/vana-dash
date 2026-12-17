@@ -13,8 +13,12 @@ minimumReleaseAgeExclude:
   - '@anthropic-ai/sdk@0.114.0'
   - 'vite@6.4.6'
   - 'react-router@7.18.5'
+  - 'react-router@7.18.8'
+  - 'react-router-dom@7.18.8'
   - 'semver@6.3.2'
   - 'semver@7.8.6'
+  - 'caniuse-lite@1.0.30001835'
+  - 'electron-to-chromium@1.5.511'
 overrides:
   # ajv (fastify's schema validator) pins fast-uri@^3.0.1 internally;
   # bump within that range to patch the host-confusion advisories.
