@@ -1,4 +1,4 @@
-import { MoreVertical, Mic, Pencil, Trash2 } from 'lucide-react'
+import { FileText, MoreVertical, Mic, Pencil, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { Button } from '@/shared/components/ui/button'
 import { useConfirm } from '@/shared/components/ui/confirm-dialog'
@@ -17,8 +17,11 @@ export function VoiceNoteRow({ prospectId, note }: { prospectId: string; note: V
   const write = useWrite()
   const [editing, setEditing] = useState(false)
   const [caption, setCaption] = useState(note.caption ?? '')
+  const [expanded, setExpanded] = useState(false)
   const author = note.authorName ?? note.authorEmail ?? t('clients:voice.unknownAuthor')
   const base = `/api/prospects/${prospectId}/voice-notes/${note.id}`
+
+  const requestTranscribe = () => void write(() => api.post(`${base}/transcribe`, {}))
 
   const saveCaption = async () => {
     const done = await write(() => api.patch(base, { caption: caption.trim() || null }))
@@ -52,6 +55,11 @@ export function VoiceNoteRow({ prospectId, note }: { prospectId: string; note: V
                 >
                   <Pencil className="h-4 w-4" /> {t('clients:voice.editCaption')}
                 </DropdownMenuItem>
+                {!note.transcriptStatus ? (
+                  <DropdownMenuItem onClick={requestTranscribe}>
+                    <FileText className="h-4 w-4" /> {t('clients:voice.transcribe')}
+                  </DropdownMenuItem>
+                ) : null}
                 <DropdownMenuItem
                   destructive
                   onClick={() =>
@@ -85,6 +93,29 @@ export function VoiceNoteRow({ prospectId, note }: { prospectId: string; note: V
         <p className="whitespace-pre-wrap break-words text-sm">{note.caption}</p>
       ) : null}
       <audio controls preload="none" src={voiceAudioUrl(prospectId, note.id)} aria-label={t('clients:voice.audioLabel', { author })} className="w-full max-w-full" />
+      {note.transcriptStatus === 'pending' || note.transcriptStatus === 'processing' ? (
+        <p className="text-xs text-muted-foreground">{t('clients:voice.transcribing')}</p>
+      ) : note.transcriptStatus === 'done' && note.transcript ? (
+        <div className="space-y-1">
+          <p className={`rounded-md bg-muted/40 px-2.5 py-1.5 text-sm whitespace-pre-wrap break-words${!expanded && note.transcript.length > 280 ? ' line-clamp-3' : ''}`}>
+            {note.transcript}
+          </p>
+          {note.transcript.length > 280 ? (
+            <Button type="button" variant="ghost" size="sm" className="h-auto px-1.5 py-0.5 text-xs" onClick={() => setExpanded((v) => !v)}>
+              {expanded ? t('clients:voice.showLess') : t('clients:voice.showMore')}
+            </Button>
+          ) : null}
+        </div>
+      ) : note.transcriptStatus === 'failed' ? (
+        <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+          <span>{note.transcriptError === 'OFFLINE' ? t('clients:voice.transcriptOffline') : t('clients:voice.transcriptFailed')}</span>
+          {note.canManage ? (
+            <Button type="button" variant="ghost" size="sm" className="h-auto px-1.5 py-0.5 text-xs" onClick={requestTranscribe}>
+              {t('clients:voice.retryTranscribe')}
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
     </li>
   )
 }

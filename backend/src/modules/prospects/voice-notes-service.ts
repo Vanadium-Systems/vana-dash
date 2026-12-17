@@ -5,6 +5,8 @@ import { db } from '../../shared/db/client.js'
 import { prospects, prospectTasks, prospectVoiceNotes, users } from '../../shared/db/schema/index.js'
 import { findVisibleProspect } from '../../shared/lib/prospect-access.js'
 import type { SessionUser } from '../../shared/lib/session.js'
+import { currentTenantId } from '../../shared/lib/tenancy.js'
+import { isLocalSttConfigured } from './voice-transcribe.js'
 
 type Me = SessionUser
 
@@ -48,6 +50,10 @@ const voiceColumns = {
   sizeBytes: prospectVoiceNotes.sizeBytes,
   durationSeconds: prospectVoiceNotes.durationSeconds,
   caption: prospectVoiceNotes.caption,
+  transcript: prospectVoiceNotes.transcript,
+  transcriptStatus: prospectVoiceNotes.transcriptStatus,
+  transcriptError: prospectVoiceNotes.transcriptError,
+  transcribedAt: prospectVoiceNotes.transcribedAt,
   createdAt: prospectVoiceNotes.createdAt,
   authorUserId: prospectVoiceNotes.authorUserId,
 }
@@ -97,6 +103,7 @@ export async function createVoiceNote(
         sizeBytes: input.sizeBytes,
         durationSeconds: Math.min(MAX_VOICE_SECONDS, Math.max(0, Math.round(input.durationSeconds))),
         caption: input.caption || null,
+        transcriptStatus: isLocalSttConfigured() ? 'pending' : null,
       })
       .returning(voiceColumns)
     if (!created) throw new Error('voice note insert returned nothing')
@@ -137,4 +144,15 @@ export async function deleteVoiceNote(me: Me, prospectId: string, voiceId: strin
 
 export async function voiceNoteKey(me: Me, prospectId: string, voiceId: string) {
   return (await findManageable(me, prospectId, voiceId))?.r2Key
+}
+
+export async function markVoiceNotePending(me: Me, prospectId: string, voiceId: string) {
+  const existing = await findManageable(me, prospectId, voiceId)
+  if (!existing) return undefined
+  if (existing.authorUserId !== me.id && !isAdmin(me)) throw new VoiceNotYoursError()
+  await db
+    .update(prospectVoiceNotes)
+    .set({ transcriptStatus: 'pending', transcriptError: null, updatedAt: new Date() })
+    .where(eq(prospectVoiceNotes.id, voiceId))
+  return { id: existing.id, r2Key: existing.r2Key, mime: existing.mime, tenantId: currentTenantId() }
 }

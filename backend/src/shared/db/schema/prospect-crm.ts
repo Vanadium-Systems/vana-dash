@@ -198,9 +198,17 @@ export const prospectVoiceNotes = pgTable(
     sizeBytes: bigint('size_bytes', { mode: 'number' }).notNull(),
     durationSeconds: integer('duration_seconds').notNull(),
     caption: text('caption'),
+    transcript: text('transcript'),
+    transcriptStatus: text('transcript_status'),
+    transcriptError: text('transcript_error'),
+    transcribedAt: timestamp('transcribed_at', { withTimezone: true }),
   },
   (t) => [
     index('idx_prospect_voice_notes_prospect').on(t.tenantId, t.prospectId, t.createdAt),
     check('ck_prospect_voice_notes_duration', sql`${t.durationSeconds} >= 0 AND ${t.durationSeconds} <= 900`),
+    check(
+      'ck_prospect_voice_notes_transcript_status',
+      sql`${t.transcriptStatus} IS NULL OR ${t.transcriptStatus} IN ('pending', 'processing', 'done', 'failed')`,
+    ),
   ],
 )

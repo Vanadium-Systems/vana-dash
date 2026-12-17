@@ -299,6 +299,7 @@
     "voiceUnsupported": "Not a supported audio file (WebM, Ogg, MP4/M4A, MP3 or WAV)",
     "voiceTooLarge": "The voice note is too large (over 25 MB)",
     "voiceStorageOff": "File storage is not configured, the voice note cannot be saved",
+    "voiceSttOff": "Transcription service is not configured",
     "voiceNoFile": "The audio file is missing",
     "voiceTaskInvalid": "The chosen task does not belong to this prospect",
     "nlFiltersForbidden": "No access to the assistant, which natural-language search needs",

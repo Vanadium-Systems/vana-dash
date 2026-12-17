@@ -534,7 +534,14 @@
     "deleteBody": "The recording disappears from the sheet and from storage.",
     "callNote": "Voice note about the call",
     "callSaved": "Voice note saved.",
-    "blocksNext": "Save or discard the voice note, then move on."
+    "blocksNext": "Save or discard the voice note, then move on.",
+    "transcribing": "Transcribing…",
+    "transcriptOffline": "Transcription service is currently unavailable.",
+    "transcriptFailed": "Transcription failed.",
+    "retryTranscribe": "Retry transcription",
+    "transcribe": "Transcribe",
+    "showMore": "Show more",
+    "showLess": "Show less"
   },
   "layout": {
     "label": "Layout",

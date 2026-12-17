@@ -228,6 +228,14 @@ export const config = {
     maxTokens: Number(process.env.LOCAL_AI_MAX_TOKENS ?? 1500),
   },
 
+  // Self-hosted faster-whisper service on server-1 (private Tailscale network). Empty URL =
+  // transcription disabled (no cloud fallback).
+  localStt: {
+    baseUrl: process.env.LOCAL_STT_BASE_URL ?? '',
+    apiKey: process.env.LOCAL_STT_API_KEY || process.env.LOCAL_AI_API_KEY || '',
+    timeoutMs: Number(process.env.LOCAL_STT_TIMEOUT_MS ?? 300_000),
+  },
+
   // Notificări native APK prin FCM (PLAN.md Contract C) — service account JSON-ul complet al
   // proiectului Firebase, ca string. Gol implicit = sendFcm() e no-op silențios (pattern
   // identic VAPID), web-push-ul browserelor continuă neafectat.

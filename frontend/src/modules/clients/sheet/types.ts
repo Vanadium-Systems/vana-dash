@@ -100,6 +100,10 @@ export interface VoiceNote {
   sizeBytes: number
   durationSeconds: number
   caption: string | null
+  transcript?: string | null
+  transcriptStatus?: 'pending' | 'processing' | 'done' | 'failed' | null
+  transcriptError?: string | null
+  transcribedAt?: string | null
   createdAt: string
   authorUserId: string | null
   authorName: string | null

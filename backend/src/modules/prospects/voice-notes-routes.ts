@@ -8,8 +8,10 @@ import { fail } from '../../shared/lib/http-error.js'
 import { StorageFullError, assertStorageAvailable } from '../../shared/lib/storage-quota.js'
 import { tr } from '../../shared/lib/i18n.js'
 import { deleteFromR2, getPresignedDownloadUrl, uploadToR2 } from '../../shared/lib/r2.js'
+import { currentTenantId } from '../../shared/lib/tenancy.js'
 import { prospectErrorReply } from './routes.js'
 import * as voice from './voice-notes-service.js'
+import { enqueueVoiceTranscription, isLocalSttConfigured } from './voice-transcribe.js'
 
 const ProspectParams = z.object({ id: z.string().uuid() })
 const VoiceParams = z.object({ id: z.string().uuid(), vid: z.string().uuid() })
@@ -121,6 +123,9 @@ export async function prospectVoiceNotesRoutes(app: FastifyInstance) {
         caption,
         taskId,
       })
+      if (isLocalSttConfigured()) {
+        enqueueVoiceTranscription(currentTenantId(), created.id, r2Key, kind.mime, req.log)
+      }
       return reply.code(201).send({ success: true, data: created })
     } catch (err) {
       return voiceErrorReply(reply, err)
@@ -156,5 +161,19 @@ export async function prospectVoiceNotesRoutes(app: FastifyInstance) {
     if (!r2Key) return notFound(reply)
     const url = await getPresignedDownloadUrl(r2Key, 3600, 'inline')
     return reply.redirect(url, 302)
+  })
+
+  server.post('/api/prospects/:id/voice-notes/:vid/transcribe', { ...auth, schema: { params: VoiceParams } }, async (req, reply) => {
+    try {
+      if (!isLocalSttConfigured()) {
+        return fail(reply, 503, 'VOICE_STT_OFF', { message: tr('errors.prospects.voiceSttOff') })
+      }
+      const target = await voice.markVoiceNotePending(req.me, req.params.id, req.params.vid)
+      if (!target) return notFound(reply)
+      enqueueVoiceTranscription(target.tenantId, target.id, target.r2Key, target.mime, req.log)
+      return reply.code(202).send({ success: true, data: { transcriptStatus: 'pending' } })
+    } catch (err) {
+      return voiceErrorReply(reply, err)
+    }
   })
 }

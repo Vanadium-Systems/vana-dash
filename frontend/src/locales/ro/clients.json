@@ -549,7 +549,14 @@
     "deleteBody": "Înregistrarea dispare din fișă și din stocare.",
     "callNote": "Notă vocală despre apel",
     "callSaved": "Nota vocală e salvată.",
-    "blocksNext": "Salvează sau renunță la nota vocală, apoi mergi mai departe."
+    "blocksNext": "Salvează sau renunță la nota vocală, apoi mergi mai departe.",
+    "transcribing": "Se transcrie…",
+    "transcriptOffline": "Serviciul de transcriere e indisponibil momentan.",
+    "transcriptFailed": "Transcrierea a eșuat.",
+    "retryTranscribe": "Reîncearcă transcrierea",
+    "transcribe": "Transcrie",
+    "showMore": "Arată tot",
+    "showLess": "Arată mai puțin"
   },
   "layout": {
     "label": "Afișare",

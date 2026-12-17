@@ -300,6 +300,7 @@
     "voiceUnsupported": "Fișierul nu e audio acceptat (WebM, Ogg, MP4/M4A, MP3 sau WAV)",
     "voiceTooLarge": "Nota vocală e prea mare (peste 25 MB)",
     "voiceStorageOff": "Stocarea fișierelor nu e configurată, nota vocală nu poate fi salvată",
+    "voiceSttOff": "Serviciul de transcriere nu e configurat",
     "voiceNoFile": "Lipsește fișierul audio",
     "voiceTaskInvalid": "Task-ul ales nu aparține acestui prospect",
     "nlFiltersForbidden": "Nu ai acces la asistent, necesar pentru căutarea în limbaj natural",
