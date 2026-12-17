@@ -181,7 +181,7 @@ describe('Drafts — create → update → send → dispare', () => {
       method: 'POST',
       url: '/api/email/drafts',
       headers: { cookie },
-      payload: { fromKey: 'stefan', to: '', subject: `Draft ${RUN_ID}`, body: 'schiță' },
+      payload: { fromKey: 'contact', to: '', subject: `Draft ${RUN_ID}`, body: 'schiță' },
     })
     expect(create.statusCode).toBe(201)
     const draftId = create.json().data.id
@@ -208,7 +208,7 @@ describe('Drafts — create → update → send → dispare', () => {
       method: 'POST',
       url: '/api/email/drafts',
       headers: { cookie },
-      payload: { fromKey: 'stefan', subject: `Fara destinatar ${RUN_ID}`, body: 'x' },
+      payload: { fromKey: 'contact', subject: `Fara destinatar ${RUN_ID}`, body: 'x' },
     })
     const draftId = create.json().data.id
 

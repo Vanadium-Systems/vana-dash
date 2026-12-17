@@ -4,6 +4,7 @@
  * prin id direct, atașament cerut direct, și trimitere de pe o cutie care nu e a lui.
  */
 import argon2 from 'argon2'
+import { resolveFromAddress } from '../../shared/lib/email-identities.js'
 import { and, desc, eq, inArray, isNull, sql } from 'drizzle-orm'
 import { afterAll, describe, expect, it, vi } from 'vitest'
 import { buildServer } from '../../app.js'
@@ -91,9 +92,9 @@ async function userWithMailboxes(email: string, identityKeys: string[]): Promise
 }
 
 // Cutiile se cheamă după identitățile din Setări Email (cheia, nu adresa). `contact` și
-// `stefan` există implicit; `sales` se adaugă din Setări, de aceea testul nu depinde de ea.
+// `noreply` există implicit; `sales` se adaugă din Setări, de aceea testul nu depinde de ea.
 const salesUser = await userWithMailboxes('qa-contact-cutii@test.local', ['contact'])
-const stefanUser = await userWithMailboxes('qa-stefan-cutii@test.local', ['stefan'])
+const stefanUser = await userWithMailboxes('qa-stefan-cutii@test.local', ['noreply'])
 
 async function makeThread(subject: string, toAddress: string) {
   const [thread] = await db
@@ -117,7 +118,10 @@ async function makeThread(subject: string, toAddress: string) {
 }
 
 const salesThread = await makeThread('QA fir contact', 'contact@vanadium.systems')
-const stefanThread = await makeThread('QA fir stefan', 'stefan@vanadium.systems')
+// The second mailbox is whatever address `noreply` has here (defaults in CI, Settings locally).
+const noreplyFrom = await resolveFromAddress('noreply')
+const noreplyAddress = noreplyFrom.match(/<([^>]+)>/)?.[1] ?? noreplyFrom
+const stefanThread = await makeThread('QA fir noreply', noreplyAddress)
 
 const tokenOf = (u: TestSession) => u.token
 const asSales = (u: TestSession) => app.inject({ method: 'GET', url: '/api/email/threads', cookies: { vana_session: tokenOf(u) } })
@@ -191,7 +195,7 @@ describe('trimiterea', () => {
       method: 'POST',
       url: '/api/email/send',
       cookies: { vana_session: tokenOf(salesUser) },
-      payload: { to: 'client@extern.ro', subject: 'QA', body: 'QA', from: 'stefan' },
+      payload: { to: 'client@extern.ro', subject: 'QA', body: 'QA', from: 'noreply' },
     })
     expect(res.statusCode).toBe(403)
     expect(res.json().error.code).toBe('MAILBOX_FORBIDDEN')
@@ -202,7 +206,7 @@ describe('trimiterea', () => {
       method: 'POST',
       url: '/api/email/drafts',
       cookies: { vana_session: tokenOf(salesUser) },
-      payload: { fromKey: 'stefan', to: 'client@example.com', subject: 'QA', body: 'QA' },
+      payload: { fromKey: 'noreply', to: 'client@example.com', subject: 'QA', body: 'QA' },
     })
     expect(res.statusCode).toBe(403)
     expect(res.json().error.code).toBe('MAILBOX_FORBIDDEN')
@@ -232,7 +236,7 @@ describe('trimiterea', () => {
   it('răspunsul pe o cutie care nu e a omului e 403 MAILBOX_FORBIDDEN, nu 400', async () => {
     // Fir mixt: primit pe stefan@, dar cu un mesaj trimis de pe contact@ — deci omul cu
     // doar contact@ îl vede (listă, căutare, id), însă răspunsul ar pleca de pe stefan@.
-    const fir = await makeThread('QA fir mixt', 'stefan@vanadium.systems')
+    const fir = await makeThread('QA fir mixt', noreplyAddress)
     await db.insert(emailMessages).values({
       threadId: fir.thread.id,
       direction: 'out',
@@ -271,11 +275,11 @@ describe('trimiterea', () => {
       .from(emailMessages)
       .where(and(eq(emailMessages.threadId, stefanThread.thread.id), eq(emailMessages.direction, 'out')))
       .orderBy(desc(emailMessages.createdAt))
-    expect(trimis!.fromAddress).toBe('stefan@vanadium.systems')
+    expect(trimis!.fromAddress).toBe(noreplyAddress)
   })
 
   it('forward pe un mesaj din altă cutie: mesaj inexistent, ca orice id străin', async () => {
-    const fir = await makeThread('QA fir forward', 'stefan@vanadium.systems')
+    const fir = await makeThread('QA fir forward', noreplyAddress)
     const res = await app.inject({
       method: 'POST',
       url: `/api/email/messages/${fir.message.id}/forward`,
@@ -358,7 +362,7 @@ describe('trimiterea', () => {
       method: 'PATCH',
       url: `/api/email/sequences/${seq.json().data.id}`,
       cookies: { vana_session: tokenOf(salesUser) },
-      payload: { fromIdentity: 'stefan' },
+      payload: { fromIdentity: 'noreply' },
     })
     expect(schimbata.statusCode).toBe(403)
   })

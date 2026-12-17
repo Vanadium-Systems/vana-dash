@@ -97,7 +97,7 @@ describe('POST /api/webhooks/resend-inbound — status livrare outbound', () => 
       method: 'POST',
       url: '/api/email/send',
       headers: { cookie },
-      payload: { to: 'client@example.com', subject: 'Salut', body: 'Test', from: 'stefan' },
+      payload: { to: 'client@example.com', subject: 'Salut', body: 'Test', from: 'contact' },
     })
     expect(sendRes.statusCode).toBe(202)
     await dispatchNow(sendRes.json().data.sendId)
@@ -124,7 +124,7 @@ describe('POST /api/webhooks/resend-inbound — status livrare outbound', () => 
       method: 'POST',
       url: '/api/email/send',
       headers: { cookie },
-      payload: { to: `bounce-${RUN_ID}@example.com`, subject: 'Salut', body: 'Test', from: 'stefan' },
+      payload: { to: `bounce-${RUN_ID}@example.com`, subject: 'Salut', body: 'Test', from: 'contact' },
     })
     expect(sendRes.statusCode, sendRes.body).toBe(202)
     await dispatchNow(sendRes.json().data.sendId)
