@@ -11,7 +11,22 @@ import { getThreadWithMessages } from './inbound-service.js'
 const CLASSIFY_TIMEOUT_MS = 45_000
 const SUMMARIZE_TIMEOUT_MS = 90_000
 const MAX_SUMMARY_MESSAGES = 10
-const MAX_SUMMARY_CHARS = 10_000
+const MAX_SUMMARY_CHARS = 3_000
+const MAX_SUMMARY_PER_MSG_CHARS = 1_200
+const MAX_CLASSIFY_CHARS = 1_000
+
+/** Strip residual HTML/style blocks, tracking URLs and excessive whitespace before sending to local LLM. */
+export function cleanEmailBody(raw: string, maxChars: number): string {
+  return raw
+    .replace(/<(style|script)\b[^>]*>[\s\S]*?<\/\1>/gi, ' ')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/https?:\/\/\S+/gi, '')
+    .replace(/[\u200B-\u200D\uFEFF\u00AD\u034F]/g, '')
+    .replace(/[ \t]+/g, ' ')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim()
+    .slice(0, maxChars)
+}
 
 export const EmailClassificationSchema = z.object({
   category: z.enum(['lead', 'support', 'invoice', 'noise']),
@@ -86,7 +101,8 @@ export async function classifyEmailLocal(input: {
   subject: string
   bodyText: string
 }): Promise<EmailClassification> {
-  const userPrompt = `/no_think\nDe la: ${input.from}\nSubiect: ${input.subject}\n\n${input.bodyText.slice(0, 1500)}`
+  const body = cleanEmailBody(input.bodyText, MAX_CLASSIFY_CHARS)
+  const userPrompt = `/no_think\nDe la: ${input.from}\nSubiect: ${input.subject}\n\n${body}`
   const raw = await callLocalCompletion(
     {
       model: config.localAi.emailModel,
@@ -124,7 +140,8 @@ export async function summarizeMessagesLocal(
   for (const m of recent) {
     if (remaining <= 0) break
     const header = `[${m.createdAt}] (${m.direction}) ${m.from}:\n`
-    const chunk = `${header}${m.bodyText}`.slice(0, remaining)
+    const body = cleanEmailBody(m.bodyText, MAX_SUMMARY_PER_MSG_CHARS)
+    const chunk = `${header}${body}`.slice(0, remaining)
     parts.push(chunk)
     remaining -= chunk.length + 2
   }
