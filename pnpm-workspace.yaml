@@ -60,6 +60,9 @@ overrides:
   'protobufjs@>=7.0.0 <7.6.6': ^7.6.6
   # vite-plugin-pwa -> workbox-build -> @rollup/plugin-terser pulls terser@5.49.0 (build-time only).
   'terser@>=5.0.0 <5.51.3': ^5.51.3
+  # @capacitor/cli@8.5.3 (dev-only Android CLI) pulls tar@7.5.22; @capacitor/cli@9 is a major
+  # bump that would mismatch @capacitor/core@8, so override tar to ^8.0.2.
+  '@capacitor/cli>tar': ^8.0.2
 audit:
   ignore:
     # brace-expansion DoS, only reachable via vite-plugin-pwa's build-time
