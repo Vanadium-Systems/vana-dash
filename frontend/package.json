@@ -41,7 +41,7 @@
     "@tiptap/starter-kit": "^3.31.4",
     "@tiptap/suggestion": "3.31.4",
     "@towns-protocol/vodozemac": "0.1.0",
-    "dompurify": "^3.4.17",
+    "dompurify": "^3.5.0",
     "emojibase-data": "18.0.0",
     "heic-to": "^1.5.2",
     "livekit-client": "^2.24.1",

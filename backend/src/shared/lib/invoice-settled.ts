@@ -13,13 +13,13 @@ export async function afterInvoiceSettledByHand(invoice: { id: string; billingCl
     try {
       await rollBillingDueDateOnPayment(invoice.billingClientId, invoice.issuedAt)
     } catch (err) {
-      console.error(`[payments] billing due date roll failed for client ${invoice.billingClientId}:`, err)
+      console.error('[payments] billing due date roll failed for client %s:', invoice.billingClientId, err)
     }
   }
   try {
     await maybeExtendSubscription({ billingClientId: invoice.billingClientId, source: 'mark_paid', sourceId: `mark-paid:${invoice.id}` })
   } catch (err) {
-    console.error(`[payments] vanagreen extension failed for invoice ${invoice.id}:`, err)
+    console.error('[payments] vanagreen extension failed for invoice %s:', invoice.id, err)
   }
-  void sendPaymentConfirmationEmail(invoice.id).catch((err) => console.error(`[payments] payment confirmation failed for ${invoice.id}:`, err))
+  void sendPaymentConfirmationEmail(invoice.id).catch((err) => console.error('[payments] payment confirmation failed for %s:', invoice.id, err))
 }

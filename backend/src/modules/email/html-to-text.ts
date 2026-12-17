@@ -33,19 +33,45 @@ function decodeHtmlEntities(text: string): string {
   })
 }
 
+function stripHtmlComments(input: string): string {
+  let out = input
+  while (true) {
+    const start = out.indexOf('<!--')
+    if (start === -1) return out
+    const end = out.indexOf('-->', start + 4)
+    if (end === -1) return out.slice(0, start)
+    out = out.slice(0, start) + out.slice(end + 3)
+  }
+}
+
+function stripTags(input: string): string {
+  let out = input
+  let prev: string
+  do {
+    prev = out
+    out = out.replace(/<[^>]+>/g, '')
+  } while (out !== prev)
+  return out
+}
+
 export function htmlToPlainText(html: string): string {
   if (!html) return ''
 
-  let out = html
-    // Remove comments, head, script, and style blocks completely
-    .replace(/<!--[\s\S]*?-->/g, '')
-    .replace(/<(script|style|head)\b[^>]*>[\s\S]*?<\/\1>/gi, '')
+  let out = stripHtmlComments(html)
+  // Remove head, script, and style blocks completely (iterate so nested forms cannot reassemble)
+  let prev: string
+  do {
+    prev = out
+    out = out.replace(/<(script|style|head)\b[^>]*>[\s\S]*?<\/\1>/gi, '')
+  } while (out !== prev)
+
+  out = out
     // Skip images and horizontal rules (decorative lines clutter narrow chat bubbles)
     .replace(/<(img|hr)\b[^>]*\/?>/gi, '')
     // Convert links to "text (url)" when href is an external/mailto target different from text
     .replace(/<a\b[^>]*href\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]*))[^>]*>([\s\S]*?)<\/a>/gi, (_m, q1, q2, q3, inner: string) => {
       const href = (q1 ?? q2 ?? q3 ?? '').trim()
-      const label = inner.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim()
+      const label = stripTags(inner).replace(/\s+/g, ' ').trim()
       if (!label) return href
       if (!href || href.startsWith('#') || href === label) return label
       return `${label} (${href})`
@@ -58,8 +84,9 @@ export function htmlToPlainText(html: string): string {
     .replace(/<\/(td|th)>/gi, ' ')
     // Block elements produce paragraph breaks
     .replace(/<\/?(p|div|h[1-6]|blockquote|tr|section|article|header|footer|ul|ol|table)\b[^>]*>/gi, '\n\n')
-    // Strip remaining tags
-    .replace(/<[^>]+>/g, '')
+
+  // Strip remaining tags iteratively
+  out = stripTags(out)
 
   out = decodeHtmlEntities(out)
 
