@@ -174,6 +174,8 @@ export interface PlainRecord {
   conversationId: string
   authorUserId: string
   createdAt?: string
+  /** The message's `editedAt` when this version was decrypted: tells the versions of an edited message apart. */
+  editedAt?: string | null
   body: string
   attachments: AttachmentKey[]
   call?: { key: string; kind: 'audio' | 'video' }
@@ -807,6 +809,7 @@ export class E2EEngine {
     authorUserId: string
     /** Kept with the text for the local search's results. */
     createdAt?: string
+    editedAt?: string | null
     encrypted: { v: number; ciphertext: string; senderDeviceId: string | null }
   }): Promise<DecryptResult> {
     // Keyed by the ciphertext's end too: an edit is a new ciphertext under the same id.
@@ -846,6 +849,7 @@ export class E2EEngine {
           conversationId: message.conversationId,
           authorUserId: message.authorUserId,
           createdAt: message.createdAt,
+          editedAt: message.editedAt ?? null,
           ...content,
         } satisfies PlainRecord)
         const missing = this.missingMessages.get(packed.sessionId)
@@ -922,6 +926,13 @@ export class E2EEngine {
       originalUserId: record.senderUserId,
       originalDeviceId: record.senderDeviceId,
     }))
+  }
+
+  /** A deleted message must not stay searchable: drops every decrypted version of it. */
+  async forgetMessage(messageId: string): Promise<void> {
+    for (const [key] of await this.store.entries('plain')) {
+      if (key.startsWith(`${messageId}:`)) await this.store.delete('plain', key)
+    }
   }
 
   /** Everything this device has decrypted: the search across conversations. */

@@ -83,7 +83,11 @@ async function warmUp(queryClient: ReturnType<typeof useQueryClient>, engine: E2
     const page = queryClient.getQueryData<ThreadPage>(options.queryKey) ?? (await queryClient.fetchQuery(options))
     await mapPool(page?.messages ?? [], 4, async (message) => {
       if (cancelled() || engine.currentStatus !== 'ready') return
-      if (!message.encrypted || message.deletedAt || fromMemory(message)) return
+      if (message.deletedAt) {
+        await engine.forgetMessage(message.id)
+        return
+      }
+      if (!message.encrypted || fromMemory(message)) return
       const result = await decryptPool(() => engine.decrypt({ ...message, encrypted: message.encrypted! }))
       if (result.status === 'ok') plainMemory.set(memoryKey(message.id, message.encrypted.ciphertext), result.content)
     })
@@ -174,6 +178,8 @@ export function E2EProvider({ children }: { children: ReactNode }) {
     return subscribe((event) => {
       if (event.type === 'keys.to_device') void engine.syncToDevice().catch(() => undefined)
       if (event.type === 'keys.devices') engine.forgetDevices(event.userId)
+      // A deletion carries only the id (see useThreadMessages).
+      if (event.type === 'message.updated' && Object.keys(event.message).length === 1) void engine.forgetMessage(event.message.id)
       if (event.type === 'message.created') {
         // A conversation that is not open keeps its page current too, already decrypted.
         const { message } = event
@@ -215,6 +221,7 @@ interface Decryptable {
   conversationId: string
   authorUserId: string
   body: string
+  editedAt?: string | null
   encrypted: ChatEncrypted | null
 }
 
@@ -225,7 +232,7 @@ function plainKey(message: { id?: string; encrypted: ChatEncrypted | null }, rea
 /** Pre-populates the decrypted cache for a message we just encrypted and sent, avoiding a "Decrypting…" flash. */
 export function seedPlainCache(
   queryClient: ReturnType<typeof useQueryClient>,
-  message: { id: string; conversationId: string; authorUserId: string; createdAt?: string; encrypted?: ChatEncrypted | null },
+  message: { id: string; conversationId: string; authorUserId: string; createdAt?: string; editedAt?: string | null; encrypted?: ChatEncrypted | null },
   content: MessageContent,
 ): void {
   if (!message.encrypted) return
@@ -239,6 +246,7 @@ export function seedPlainCache(
       conversationId: message.conversationId,
       authorUserId: message.authorUserId,
       createdAt: message.createdAt,
+      editedAt: message.editedAt ?? null,
       ...content,
     } satisfies PlainRecord)
     .catch(() => undefined)
@@ -254,6 +262,7 @@ type RowLike = {
   conversationId: string
   authorUserId: string
   createdAt: string
+  editedAt?: string | null
   body: string
   encrypted?: ChatEncrypted | null
   attachments: ResolvedAttachment[]
@@ -263,7 +272,7 @@ async function decryptWithCache(
   store: CryptoStore | null,
   engine: E2EEngine | null,
   status: E2EState['status'],
-  message: { id: string; conversationId: string; authorUserId: string; createdAt?: string; encrypted: ChatEncrypted },
+  message: { id: string; conversationId: string; authorUserId: string; createdAt?: string; editedAt?: string | null; encrypted: ChatEncrypted },
 ): Promise<MessageContent | 'missing-key' | 'invalid' | null> {
   const remembered = fromMemory(message)
   if (remembered) return remembered
@@ -305,6 +314,7 @@ export function useDecryptedRows<T extends RowLike>(rows: T[]): (T & { e2e: Decr
           conversationId: row.conversationId,
           authorUserId: row.authorUserId,
           createdAt: row.createdAt,
+          editedAt: row.editedAt,
           encrypted: row.encrypted!,
         }),
     })),

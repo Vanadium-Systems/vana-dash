@@ -35,9 +35,27 @@ describe('searchPlain', () => {
     expect(hits[0]!.messageId).toBe(String(SEARCH_LIMIT + 49))
   })
 
-  it('counts an edited message once', () => {
-    const hits = searchPlain([record('1', 'factura veche'), record('1', 'factura nouă')], 'factura')
-    expect(hits).toHaveLength(1)
+  it('counts an edited message once, with the newest text', () => {
+    const edited = [record('1', 'factura nouă', { editedAt: '2026-12-02T10:00:00.000Z' }), record('1', 'factura veche')]
+    for (const records of [edited, [...edited].reverse()]) {
+      const hits = searchPlain(records, 'factura')
+      expect(hits).toHaveLength(1)
+      expect(hits[0]!.body).toBe('factura nouă')
+      expect(searchPlain(records, 'veche')).toEqual([])
+    }
+  })
+
+  it('has nothing for a deleted message, whose records the engine drops', async () => {
+    const { memoryCryptoStore } = await import('./crypto/store')
+    const store = memoryCryptoStore()
+    await store.put('plain', '7:abc', record('7', 'factura ștearsă'))
+    await store.put('plain', '7:def', record('7', 'factura ștearsă acum', { editedAt: '2026-12-02T10:00:00.000Z' }))
+    await store.put('plain', '8:abc', record('8', 'factura rămâne'))
+    const { E2EEngine } = await import('./crypto/engine')
+    const engine = Object.create(E2EEngine.prototype) as InstanceType<typeof E2EEngine>
+    Object.assign(engine, { store })
+    await engine.forgetMessage('7')
+    expect(searchPlain(await engine.decryptedAll(), 'factura').map((hit) => hit.messageId)).toEqual(['8'])
   })
 })
 

@@ -20,6 +20,7 @@ import { formatBytes, normalizeForSearch } from '@/shared/lib/utils'
 import { ChatAvatar } from './ChatAvatar'
 import { conversationTitle, presenceLabel } from './ConversationList'
 import { useMinuteTick } from '@/shared/hooks/use-minute-tick'
+import { latestVersions } from './search'
 import { useDecrypted, useE2E, type ResolvedAttachment } from './crypto/E2EProvider'
 import { saveDecrypted } from './crypto/files'
 import { useAttachmentUrl } from './crypto/useAttachmentUrl'
@@ -391,9 +392,8 @@ function SearchPanel({
         return member ? (member.displayName ?? member.email) : '?'
       }
       const latest = new Map<string, SearchHit>()
-      for (const record of await engine!.decryptedIn(conversationId)) {
+      for (const record of latestVersions(await engine!.decryptedIn(conversationId))) {
         if (!normalizeForSearch(record.body).includes(needle)) continue
-        // An edited message has one record per version: the newest text wins.
         latest.set(record.messageId, {
           id: record.messageId,
           createdAt: record.createdAt ?? '',

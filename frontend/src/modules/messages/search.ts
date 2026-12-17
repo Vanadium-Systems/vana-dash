@@ -21,12 +21,25 @@ export interface ConversationHits {
   hits: MessageHit[]
 }
 
-/** Newest first, at most `limit`. An edited message has a record per version: one hit, whichever matches. */
+/**
+ * One record per message: the newest version (an edit is a record of its own, stamped with `editedAt`).
+ * A deleted message has no record left (`forgetMessage`), the same as a deletedAt row in the thread.
+ */
+export function latestVersions(records: PlainRecord[]): PlainRecord[] {
+  const latest = new Map<string, PlainRecord>()
+  for (const record of records) {
+    const kept = latest.get(record.messageId)
+    if (!kept || (record.editedAt ?? '') > (kept.editedAt ?? '')) latest.set(record.messageId, record)
+  }
+  return [...latest.values()]
+}
+
+/** Newest first, at most `limit`. Only the latest version of a message can match. */
 export function searchPlain(records: PlainRecord[], query: string, limit = SEARCH_LIMIT): MessageHit[] {
   const needle = normalizeForSearch(query.trim())
   if (needle.length < SEARCH_MIN_CHARS) return []
   const byMessage = new Map<string, MessageHit>()
-  for (const record of records) {
+  for (const record of latestVersions(records)) {
     if (!record.body || !normalizeForSearch(record.body).includes(needle)) continue
     byMessage.set(record.messageId, {
       messageId: record.messageId,
