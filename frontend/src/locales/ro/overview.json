@@ -192,7 +192,8 @@
       "email_unanswered": "Email fără răspuns",
       "booking": "Programare",
       "alert": "Alertă",
-      "contract_to_sign": "Contract de semnat"
+      "contract_to_sign": "Contract de semnat",
+      "agent_proposal": "Propunere agent"
     }
   },
   "next": {

@@ -187,7 +187,8 @@
       "email_unanswered": "Unanswered email",
       "booking": "Booking",
       "alert": "Alert",
-      "contract_to_sign": "Contract to sign"
+      "contract_to_sign": "Contract to sign",
+      "agent_proposal": "Agent proposal"
     }
   },
   "next": {

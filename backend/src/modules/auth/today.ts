@@ -1,6 +1,7 @@
 import { and, asc, eq, gte, isNotNull, isNull, lt, lte, ne, or } from 'drizzle-orm'
 import { db } from '../../shared/db/client.js'
 import { alerts, calendarEvents, contracts, financialRecords, prospectTasks, prospects } from '../../shared/db/schema/index.js'
+import { listPendingMcpProposals } from '../../shared/lib/mcp-proposal-storage.js'
 import type { SessionUser } from '../../shared/lib/session.js'
 
 export type TodayItemKind =
@@ -11,6 +12,7 @@ export type TodayItemKind =
   | 'booking'
   | 'alert'
   | 'contract_to_sign'
+  | 'agent_proposal'
 
 export interface TodayItem {
   kind: TodayItemKind
@@ -178,6 +180,18 @@ async function listContractsToSign(me: SessionUser): Promise<TodayItem[]> {
   }))
 }
 
+async function listPendingProposals(me: SessionUser): Promise<TodayItem[]> {
+  if (!me.features.includes('asistent.view')) return []
+  const rows = await listPendingMcpProposals(me.id)
+  return rows.slice(0, CATEGORY_LIMIT).map((row) => ({
+    kind: 'agent_proposal',
+    id: row.id,
+    title: row.toolName,
+    at: row.createdAt.toISOString(),
+    to: '/assistant',
+  }))
+}
+
 /**
  * Aggregated "what I need to do today" list for the current user.
  * Runs all permitted category queries in parallel and returns items sorted chronologically.
@@ -187,15 +201,16 @@ export async function getMeToday(me: SessionUser): Promise<{ items: TodayItem[] 
   const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0)
   const endOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 999)
 
-  const [tasks, events, activeAlerts, dueInvoices, contractsToSign] = await Promise.all([
+  const [tasks, events, activeAlerts, dueInvoices, contractsToSign, proposals] = await Promise.all([
     listTodayTasks(me, endOfToday),
     listTodayEvents(me, startOfToday, endOfToday),
     listActiveAlerts(me, now),
     listDueInvoices(me, endOfToday),
     listContractsToSign(me),
+    listPendingProposals(me),
   ])
 
-  const items = [...tasks, ...events, ...activeAlerts, ...dueInvoices, ...contractsToSign]
+  const items = [...tasks, ...events, ...activeAlerts, ...dueInvoices, ...contractsToSign, ...proposals]
   items.sort((a, b) => {
     if (a.at === null && b.at === null) return 0
     if (a.at === null) return 1

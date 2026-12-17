@@ -1,9 +1,9 @@
-import { eq } from 'drizzle-orm'
+import { and, eq, isNull } from 'drizzle-orm'
 import type { FastifyBaseLogger } from 'fastify'
 import { z } from 'zod'
 import { config } from '../../shared/config.js'
 import { db } from '../../shared/db/client.js'
-import { emailThreads } from '../../shared/db/schema/index.js'
+import { emailLabels, emailMessages, emailThreads } from '../../shared/db/schema/index.js'
 import type { SessionUser } from '../../shared/lib/session.js'
 import { runAsTenant } from '../../shared/lib/tenancy.js'
 import { getThreadWithMessages } from './inbound-service.js'
@@ -33,6 +33,7 @@ export const EmailClassificationSchema = z.object({
   priority: z.enum(['low', 'normal', 'high']),
   confidence: z.number().min(0).max(1),
   needsReply: z.boolean(),
+  labelName: z.string().nullable().optional(),
 })
 
 export type EmailClassification = z.infer<typeof EmailClassificationSchema>
@@ -100,19 +101,23 @@ export async function classifyEmailLocal(input: {
   from: string
   subject: string
   bodyText: string
+  availableLabels?: string[]
 }): Promise<EmailClassification> {
   const body = cleanEmailBody(input.bodyText, MAX_CLASSIFY_CHARS)
+  const labelHint = input.availableLabels?.length
+    ? `\nEtichete disponibile în firmă: ${input.availableLabels.join(', ')}. Dacă emailul se potrivește clar uneia dintre ele, pune "labelName":"<nume exact>" în JSON, altfel "labelName":null.`
+    : ''
   const userPrompt = `/no_think\nDe la: ${input.from}\nSubiect: ${input.subject}\n\n${body}`
   const raw = await callLocalCompletion(
     {
       model: config.localAi.emailModel,
       temperature: 0.1,
-      max_tokens: 160,
+      max_tokens: 180,
       stream: false,
       response_format: { type: 'json_object' },
       chat_template_kwargs: { enable_thinking: false },
       messages: [
-        { role: 'system', content: CLASSIFY_SYSTEM_PROMPT },
+        { role: 'system', content: CLASSIFY_SYSTEM_PROMPT + labelHint },
         { role: 'user', content: userPrompt },
       ],
     },
@@ -174,7 +179,14 @@ export function enqueueEmailClassification(
 
   void runAsTenant(tenantId, async () => {
     try {
-      const result = await classifyEmailLocal(input)
+      const labels = await db
+        .select({ id: emailLabels.id, name: emailLabels.name })
+        .from(emailLabels)
+        .where(and(isNull(emailLabels.deletedAt), isNull(emailLabels.ownerUserId)))
+      const result = await classifyEmailLocal({
+        ...input,
+        availableLabels: labels.map((l) => l.name),
+      })
       await db
         .update(emailThreads)
         .set({
@@ -186,6 +198,16 @@ export function enqueueEmailClassification(
           aiUpdatedAt: new Date(),
         })
         .where(eq(emailThreads.id, threadId))
+      if (result.confidence >= 0.75 && result.labelName) {
+        const wanted = result.labelName.trim().toLowerCase()
+        const matched = labels.find((l) => l.name.trim().toLowerCase() === wanted)
+        if (matched) {
+          await db
+            .update(emailMessages)
+            .set({ labelId: matched.id, updatedAt: new Date() })
+            .where(and(eq(emailMessages.id, messageId), isNull(emailMessages.labelId)))
+        }
+      }
       log?.info({ threadId, messageId, category: result.category }, '[email-ai] classified thread')
     } catch (err) {
       // GDPR: never log email subject or body.

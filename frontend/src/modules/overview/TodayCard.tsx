@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { BellRing, CalendarCheck, CalendarClock, CircleCheck, FileText, Mail, Receipt } from 'lucide-react'
+import { BellRing, Bot, CalendarCheck, CalendarClock, CircleCheck, FileText, Mail, Receipt } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
@@ -10,7 +10,7 @@ import { formatListDate } from '@/shared/lib/format'
 import { t } from '@/shared/lib/i18n'
 
 // Mirrors `TodayItem` from backend `modules/auth/today.ts`.
-type TodayKind = 'invoice_due' | 'task' | 'event' | 'email_unanswered' | 'booking' | 'alert' | 'contract_to_sign'
+type TodayKind = 'invoice_due' | 'task' | 'event' | 'email_unanswered' | 'booking' | 'alert' | 'contract_to_sign' | 'agent_proposal'
 
 interface TodayItem {
   kind: TodayKind
@@ -31,6 +31,7 @@ const KIND_ICON: Record<TodayKind, LucideIcon> = {
   booking: CalendarCheck,
   alert: BellRing,
   contract_to_sign: FileText,
+  agent_proposal: Bot,
 }
 
 /** "Ce am de făcut azi": one list over tasks, events, alerts, due invoices and contracts, in time order. */
