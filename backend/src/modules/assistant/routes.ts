@@ -15,7 +15,15 @@ import { fail } from '../../shared/lib/http-error.js'
 const ModelSchema = z.string().trim().min(1)
 const ProviderOverrideSchema = z.enum(ASSISTANT_PROVIDER_IDS)
 
-const SendMessageSchema = z.object({ text: z.string().min(1) })
+const PageContextSchema = z
+  .object({
+    route: z.string().max(200),
+    title: z.string().max(150).optional(),
+    snippet: z.string().max(1500).optional(),
+  })
+  .optional()
+
+const SendMessageSchema = z.object({ text: z.string().min(1), pageContext: PageContextSchema })
 // .nullish(), nu .optional(): Fastify 5 livrează req.body = null pe POST-ul fără corp trimis
 // de FE la crearea conversației — z.object().optional() respinge null ("Expected object, received null")
 const CreateConversationSchema = z
@@ -124,7 +132,7 @@ export async function assistantRoutes(app: FastifyInstance) {
       const check = await quota.checkQuota(req.me)
       if (!check.ok) return fail(reply, 429, check.code, { message: check.message })
       reply.hijack()
-      await streamGenerator(reply, service.runConversationTurn(req.params.id, req.body.text))
+      await streamGenerator(reply, service.runConversationTurn(req.params.id, req.body.text, req.body.pageContext))
     },
   )
 

@@ -91,10 +91,10 @@ async function callLocalCompletion(body: Record<string, unknown>, timeoutMs: num
 }
 
 const CLASSIFY_SYSTEM_PROMPT = [
-  'Ești un clasificator de emailuri pentru o firmă B2B. Răspunde STRICT cu un obiect JSON valid, fără alt text:',
+  'You are an email classifier for a B2B company. Reply STRICTLY with a valid JSON object and no other text:',
   '{"category":"lead|support|invoice|noise","priority":"low|normal|high","confidence":0.0..1.0,"needsReply":true|false}',
-  'Categorii: lead (cerere ofertă, vânzări, colaborare), support (problemă tehnică, întrebare client existent), invoice (factură, plată, contabilitate legitimă), noise (spam, newsletter, promoții, notificări automate).',
-  'Regulă strictă: spam, troll, mesaje vulgare/jignitoare pe formulare de contact, newslettere și phishing/facturi false de la domenii suspecte → category:"noise", priority:"low", needsReply:false.',
+  'Categories: lead (quote request, sales, partnership), support (technical issue, existing client question), invoice (legitimate invoice, payment, accounting), noise (spam, newsletter, promotions, automated notifications).',
+  'Strict rule: spam, trolls, abusive/vulgar contact form messages, newsletters, and phishing/fake invoices from suspicious domains -> category:"noise", priority:"low", needsReply:false.',
 ].join('\n')
 
 export async function classifyEmailLocal(input: {
@@ -105,9 +105,9 @@ export async function classifyEmailLocal(input: {
 }): Promise<EmailClassification> {
   const body = cleanEmailBody(input.bodyText, MAX_CLASSIFY_CHARS)
   const labelHint = input.availableLabels?.length
-    ? `\nEtichete disponibile în firmă: ${input.availableLabels.join(', ')}. Dacă emailul se potrivește clar uneia dintre ele, pune "labelName":"<nume exact>" în JSON, altfel "labelName":null.`
+    ? `\nAvailable company labels: ${input.availableLabels.join(', ')}. If the email clearly matches one of them, include "labelName":"<exact name>" in JSON, otherwise "labelName":null.`
     : ''
-  const userPrompt = `/no_think\nDe la: ${input.from}\nSubiect: ${input.subject}\n\n${body}`
+  const userPrompt = `/no_think\nFrom: ${input.from}\nSubject: ${input.subject}\n\n${body}`
   const raw = await callLocalCompletion(
     {
       model: config.localAi.emailModel,
@@ -134,7 +134,7 @@ export async function classifyEmailLocal(input: {
 }
 
 const SUMMARIZE_SYSTEM_PROMPT =
-  'Rezumă conversația de email în română în 2–3 propoziții scurte și concrete: ce s-a întâmplat, ce a rămas deschis și cine trebuie să răspundă. Fără introduceri, fără liste, fără comentarii.'
+  'Summarize the email conversation in Romanian in 2-3 short, concrete sentences: what happened, what remains open, and who needs to reply. No introductions, no bullet lists, no extra commentary.'
 
 export async function summarizeMessagesLocal(
   messages: Array<{ from: string; direction: string; bodyText: string; createdAt: string }>,

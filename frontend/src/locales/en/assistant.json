@@ -36,5 +36,12 @@
   "placeholder": "Write a message… (Enter sends, Shift+Enter adds a line)",
   "copyMessage": "Copy the message",
   "deleteConversation": "Delete the conversation {{title}}",
-  "deleteNewConversation": "Delete the new conversation"
+  "deleteNewConversation": "Delete the new conversation",
+  "dock": {
+    "title": "AI Assistant",
+    "open": "Open assistant (Ctrl+J)",
+    "close": "Close assistant",
+    "openFull": "Open full view",
+    "empty": "Ask anything about the current page or request an action. The assistant sees the current route and visible content."
+  }
 }

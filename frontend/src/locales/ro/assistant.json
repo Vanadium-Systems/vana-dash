@@ -36,5 +36,12 @@
   "placeholder": "Scrie un mesaj… (Enter trimite, Shift+Enter rând nou)",
   "copyMessage": "Copiază mesajul",
   "deleteConversation": "Șterge conversația {{title}}",
-  "deleteNewConversation": "Șterge conversația nouă"
+  "deleteNewConversation": "Șterge conversația nouă",
+  "dock": {
+    "title": "Asistent AI",
+    "open": "Deschide asistentul (Ctrl+J)",
+    "close": "Închide asistentul",
+    "openFull": "Deschide complet",
+    "empty": "Întreabă orice despre pagina curentă sau cere o acțiune. Asistentul vede ruta și conținutul vizibil."
+  }
 }

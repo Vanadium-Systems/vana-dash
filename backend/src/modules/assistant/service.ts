@@ -111,10 +111,20 @@ async function persistPendingActions(conversationId: string, pending: PendingCon
   return events
 }
 
-// Rulează un tur de conversație: persistă mesajul lui Stefan, orchestrează Tool Runner-ul
-// (tool-urile "auto" se execută automat, cele "confirm" doar se înregistrează), persistă
-// răspunsul + mesajele intermediare, și produce evenimentele de forward-uit ca SSE.
-export async function* runConversationTurn(conversationId: string, userText: string): AsyncGenerator<AssistantSseEvent> {
+export interface PageContext {
+  route: string
+  title?: string
+  snippet?: string
+}
+
+// Runs a conversation turn: persists the user message, orchestrates the tool runner
+// ("auto" tools run immediately, "confirm" tools are queued), persists the assistant reply
+// and intermediate messages, and yields SSE events.
+export async function* runConversationTurn(
+  conversationId: string,
+  userText: string,
+  pageContext?: PageContext,
+): AsyncGenerator<AssistantSseEvent> {
   await db.insert(assistantMessages).values({ conversationId, role: 'user', content: [{ type: 'text', text: userText }] })
 
   // Titlu automat din primul mesaj — doar dacă nu are deja unul (nu suprascriem un titlu
@@ -126,7 +136,13 @@ export async function* runConversationTurn(conversationId: string, userText: str
     .set({ lastMessageAt: new Date(), title })
     .where(eq(assistantConversations.id, conversationId))
 
-  yield* driveTurn(conversationId, conversation?.model as AssistantModelId | null, conversation?.provider, await loadHistoryForApi(conversationId))
+  yield* driveTurn(
+    conversationId,
+    conversation?.model as AssistantModelId | null,
+    conversation?.provider,
+    await loadHistoryForApi(conversationId),
+    pageContext,
+  )
 }
 
 // Continuă conversația după ce Stefan a confirmat/respins o acțiune — injectează rezultatul
@@ -168,6 +184,7 @@ async function* driveTurn(
   model: AssistantModelId | null | undefined,
   providerOverride: string | null | undefined,
   messages: Anthropic.Beta.Messages.BetaMessageParam[],
+  pageContext?: PageContext,
 ): AsyncGenerator<AssistantSseEvent> {
   const pending: PendingConfirmation[] = []
   // Drepturile se recalculează la fiecare tur (C2): dacă între timp i s-a oprit o
@@ -195,6 +212,11 @@ async function* driveTurn(
     ? []
     : toNeutralTools(await buildAssistantTools({ onConfirmRequired: (p) => pending.push(p), conversationId, user }))
 
+  const baseSystem = isLocal ? localSystemPrompt(user, companyName) : systemPrompt(user, companyName)
+  const pageContextNote = pageContext
+    ? `\n\nThe user is currently viewing route "${pageContext.route}"${pageContext.title ? ` (${pageContext.title})` : ''}.${pageContext.snippet ? `\nVisible page excerpt:\n${pageContext.snippet}` : ''}`
+    : ''
+
   let fullText = ''
   let producedContent = false
   let spentInputTokens = 0
@@ -202,7 +224,7 @@ async function* driveTurn(
   try {
     for await (const event of provider.streamTurn({
       model: effectiveModel,
-      system: isLocal ? localSystemPrompt(user, companyName) : systemPrompt(user, companyName),
+      system: baseSystem + pageContextNote,
       tools,
       messages,
       shouldStopAfterTurn: () => pending.length > 0,

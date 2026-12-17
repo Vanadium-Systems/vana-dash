@@ -5,6 +5,7 @@ import { useSupportUnread } from '@/modules/support/support-api'
 import { Suspense, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate, useNavigationType } from 'react-router-dom'
 import { CommandPalette, PALETTE_SHORTCUT } from '@/shared/components/CommandPalette'
+import { AssistantDock } from '@/modules/assistant/AssistantDock'
 import { OfflineBanner } from '@/shared/components/OfflineBanner'
 import { ShortcutsHelp } from '@/shared/components/ShortcutsHelp'
 import { PullToRefresh } from '@/shared/components/PullToRefresh'
@@ -565,6 +566,7 @@ export function AppLayout() {
       </div>
       <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} />
       <ShortcutsHelp />
+      {can('asistent.view') ? <AssistantDock /> : null}
       <PasswordConfirmProvider />
     </div>
     </ConfirmProvider>

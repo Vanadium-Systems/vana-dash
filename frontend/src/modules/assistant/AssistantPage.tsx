@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Bot, CalendarClock, Check, History, MessageSquarePlus, Send, Trash2, X } from 'lucide-react'
+import { Bot, CalendarClock, Check, History, MessageSquarePlus, Plus, Send, ShieldCheck, Trash2, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { PageHeader } from '@/shared/components/PageHeader'
@@ -160,6 +160,14 @@ export function AssistantPage() {
     queryFn: () => api.get<ScheduledRunRow[]>('/api/assistant/scheduled'),
     staleTime: 60_000,
   })
+
+  const mcpProposals = useQuery({
+    queryKey: ['assistant', 'mcp-proposals'],
+    queryFn: () => api.get<Array<{ id: string }>>('/api/assistant/actions/mcp'),
+    enabled: Boolean(session?.isPlatformAdmin),
+    staleTime: 60_000,
+  })
+  const pendingProposalsCount = mcpProposals.data?.length ?? 0
 
   async function loadConversation(id: string) {
     localStorage.setItem(CONVERSATION_STORAGE_KEY, id)
@@ -347,182 +355,252 @@ export function AssistantPage() {
 
   return (
     // arbitrary: viewport-height calc, no token
-    <div className="flex h-[calc(100dvh-7rem)] flex-col gap-4 md:h-[calc(100dvh-5rem)]">
-      <PageHeader
-        title={t('common:nav.assistant')}
-        actions={
-          <>
-            {session?.isPlatformAdmin ? <Button variant="outline" size="sm" aria-expanded={proposals === '1'} onClick={() => setProposals(proposals === '1' ? '' : '1')}>
-              {t('assistant:proposals.title')}
-            </Button> : null}
-            <DropdownMenu>
-              <DropdownMenuTrigger className="inline-flex h-9 items-center gap-1.5 rounded-md border border-input px-3 text-sm hover:bg-accent">
-                <Bot className="h-4 w-4" /> {currentModelLabel}
-              </DropdownMenuTrigger>
-              <DropdownMenuContent>
-                {models.data?.map((m) => (
-                  <DropdownMenuItem key={`${m.provider}:${m.id}`} onClick={() => void changeModel(m.id)}>
-                    {m.id === currentModel ? <Check className="h-4 w-4" /> : <span className="w-4" />}
-                    {m.label}
-                  </DropdownMenuItem>
-                ))}
-              </DropdownMenuContent>
-            </DropdownMenu>
+    <div className="flex h-[calc(100dvh-7rem)] min-w-0 gap-4 md:h-[calc(100dvh-5rem)]">
+      <aside
+        aria-label={t('assistant:conversations')}
+        className="hidden min-h-0 md:flex md:w-64 md:shrink-0 md:flex-col md:gap-3 md:border-r md:pr-3"
+      >
+        <Button
+          variant="outline"
+          className="w-full justify-start gap-2"
+          onClick={() => void startNewConversation()}
+        >
+          <Plus className="h-4 w-4" />
+          {t('assistant:newConversation')}
+        </Button>
 
-            <TokenMeter rows={usageRows} model={models.data?.find((m) => m.id === currentModel)} />
-
-            <DropdownMenu>
-              <DropdownMenuTrigger className="inline-flex h-9 items-center gap-1.5 rounded-md border border-input px-3 text-sm hover:bg-accent">
-                <History className="h-4 w-4" /> {t('assistant:conversations')}
-              </DropdownMenuTrigger>
-              <DropdownMenuContent>
-                <DropdownMenuItem onClick={() => void startNewConversation()}>
-                  <MessageSquarePlus className="h-4 w-4" /> {t('assistant:newConversation')}
-                </DropdownMenuItem>
-                {conversations.data?.map((c) => (
-                  <DropdownMenuItem key={c.id} onClick={() => void loadConversation(c.id)}>
-                    {c.id === conversationId ? <Check className="h-4 w-4 shrink-0" /> : <span className="w-4 shrink-0" />}
-                    <span className="flex min-w-0 flex-col items-start">
-                      <span className="max-w-56 truncate">{c.title || t('assistant:newConversation')}</span>
-                      <span className="text-xs text-muted-foreground">{relativeTime(c.lastMessageAt)}</span>
-                    </span>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon-sm"
-                      aria-label={c.title ? t('assistant:deleteConversation', { title: c.title }) : t('assistant:deleteNewConversation')}
-                      data-testid="assistant-delete-conversation"
-                      className="ml-auto text-muted-foreground hover:text-destructive"
-                      onClick={(e) => {
-                        e.stopPropagation()
-                        e.preventDefault()
-                        void deleteConversation(c.id)
-                      }}
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </Button>
-                  </DropdownMenuItem>
-                ))}
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </>
-        }
-      />
-
-      {session?.isPlatformAdmin && proposals === '1' ? <McpProposals /> : null}
-
-      <div ref={scrollRef} className="flex flex-1 flex-col gap-3 overflow-y-auto rounded-lg border bg-card p-4">
-        {messages.length === 0 && !liveText && !isStreaming ? (
-          <div className="flex flex-1 flex-col items-center justify-center gap-3 py-10" data-testid="assistant-empty-state">
-            <p className="max-w-md text-center text-sm text-muted-foreground">
-              {t('assistant:intro')}
-            </p>
-            <div className="flex flex-wrap justify-center gap-2">
-              {SUGGESTIONS.map((suggestion) => (
-                // native: suggestion pill chip
+        <div className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto">
+          {conversations.data?.map((c) => {
+            const isActive = c.id === conversationId
+            return (
+              <div
+                key={c.id}
+                className={cn(
+                  'group flex min-w-0 items-center gap-1 rounded-md px-2 py-1.5 text-sm transition-colors',
+                  isActive ? 'bg-accent text-accent-foreground' : 'hover:bg-accent/50',
+                )}
+              >
+                {/* native: sidebar conversation item */}
                 <button
-                  key={suggestion}
                   type="button"
-                  data-testid="assistant-suggestion"
-                  disabled={isStreaming}
-                  onClick={() => void sendMessage(suggestion)}
-                  className="rounded-full border px-3 py-1.5 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground disabled:opacity-50"
+                  className="flex min-w-0 flex-1 flex-col items-start text-left"
+                  onClick={() => void loadConversation(c.id)}
                 >
-                  {suggestion}
+                  <span className="w-full truncate font-medium">{c.title || t('assistant:newConversation')}</span>
+                  <span className="text-xs text-muted-foreground">{relativeTime(c.lastMessageAt)}</span>
                 </button>
-              ))}
-            </div>
-          </div>
-        ) : null}
-
-        {messages.map((m) => (
-          <ChatBubble key={m.id} message={m} />
-        ))}
-
-        {liveText || liveTools.length > 0 ? (
-          <div className="flex flex-col gap-1">
-            <ToolLine tools={liveTools} />
-            <ChatBubble message={{ id: 'live', role: 'assistant', text: liveText }} streaming />
-          </div>
-        ) : null}
-
-        {isStreaming && !liveText && liveTools.length === 0 ? (
-          <p className="pl-8 text-xs text-muted-foreground">{t('assistant:thinking')}</p>
-        ) : null}
-
-        {pendingConfirm ? (
-          <Card className="border-warning-text/40">
-            <CardContent className="space-y-3 pt-4">
-              <p className="text-sm font-medium">{t('assistant:confirmNeeded', { toolName: pendingConfirm.toolName })}</p>
-              <p className="text-sm text-muted-foreground">{pendingConfirm.summary}</p>
-              <div className="flex gap-2">
-                <Button onClick={() => void resolveConfirm(true)}>
-                  <Check className="h-4 w-4" /> {t('assistant:approve')}
-                </Button>
-                <Button variant="outline" onClick={() => void resolveConfirm(false)}>
-                  <X className="h-4 w-4" /> {t('assistant:reject')}
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label={c.title ? t('assistant:deleteConversation', { title: c.title }) : t('assistant:deleteNewConversation')}
+                  data-testid="assistant-delete-conversation"
+                  className="shrink-0 text-muted-foreground opacity-0 transition-opacity hover:text-destructive focus-visible:opacity-100 group-hover:opacity-100"
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    void deleteConversation(c.id)
+                  }}
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
                 </Button>
               </div>
-            </CardContent>
-          </Card>
-        ) : null}
-      </div>
-
-      {(scheduled.data?.length ?? 0) > 0 ? (
-        <div className="flex flex-wrap items-center gap-2" data-testid="assistant-scheduled-chips">
-          {scheduled.data!.slice(0, 6).map((run) => (
-            <span key={run.id} className="inline-flex max-w-xs items-center gap-1.5 rounded-full border bg-card py-1 pl-2 pr-1 text-xs text-muted-foreground">
-              <CalendarClock className="h-3 w-3 shrink-0" />
-              <span className="truncate">
-                {run.kind === 'reminder' ? run.text : run.prompt}
-              </span>
-              <span className="tnum shrink-0 text-xs">
-                {new Date(run.runAt).toLocaleString(intlTag(), { timeZone: companyTimeZone(), day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}
-              </span>
-              {/* native: chip remove button */}
-              <button
-                type="button"
-                aria-label={t('assistant:cancelScheduled')}
-                className="rounded-full p-0.5 hover:bg-accent hover:text-foreground"
-                onClick={() => void cancelScheduledRun(run.id)}
-              >
-                <X className="h-3 w-3" />
-              </button>
-            </span>
-          ))}
-          {(scheduled.data?.length ?? 0) > 6 ? <span className="text-xs text-muted-foreground">{t('assistant:moreScheduled', { count: scheduled.data!.length - 6 })}</span> : null}
+            )
+          })}
         </div>
-      ) : null}
+      </aside>
 
-      {/* arbitrary: transition on border and shadow only */}
-      <div className="flex items-end gap-1 rounded-md border border-input p-1 transition-[border-color,box-shadow] duration-150 ease-out focus-within:ring-1 focus-within:ring-ring">
-        <Textarea
-          ref={textareaRef}
-          className="min-h-0 flex-1 resize-none overflow-hidden border-0 px-2 py-1 focus-visible:ring-0"
-          rows={1}
-          placeholder={t('assistant:placeholder')}
-          value={input}
-          maxLength={INPUT_MAX_CHARS}
-          disabled={isStreaming || Boolean(pendingConfirm)}
-          onChange={(e) => {
-            setInput(e.target.value)
-            resizeTextarea()
-          }}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' && !e.shiftKey) {
-              e.preventDefault()
-              void sendMessage()
-            }
-          }}
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-4">
+        <PageHeader
+          title={t('common:nav.assistant')}
+          actions={
+            <>
+              {session?.isPlatformAdmin ? (
+                <Button
+                  variant="outline"
+                  className="h-9 gap-1.5 border-input bg-transparent px-3 font-normal"
+                  aria-expanded={proposals === '1'}
+                  onClick={() => setProposals(proposals === '1' ? '' : '1')}
+                >
+                  <ShieldCheck className="h-4 w-4" />
+                  {t('assistant:proposals.title')}
+                  {pendingProposalsCount > 0 ? (
+                    <span className="tnum inline-flex min-w-5 items-center justify-center rounded-full bg-primary/15 px-1.5 text-xs font-medium text-primary">
+                      {pendingProposalsCount}
+                    </span>
+                  ) : null}
+                </Button>
+              ) : null}
+              <DropdownMenu>
+                <DropdownMenuTrigger className="inline-flex h-9 items-center gap-1.5 rounded-md border border-input px-3 text-sm hover:bg-accent">
+                  <Bot className="h-4 w-4" /> {currentModelLabel}
+                </DropdownMenuTrigger>
+                <DropdownMenuContent>
+                  {models.data?.map((m) => (
+                    <DropdownMenuItem key={`${m.provider}:${m.id}`} onClick={() => void changeModel(m.id)}>
+                      {m.id === currentModel ? <Check className="h-4 w-4" /> : <span className="w-4" />}
+                      {m.label}
+                    </DropdownMenuItem>
+                  ))}
+                </DropdownMenuContent>
+              </DropdownMenu>
+
+              <TokenMeter rows={usageRows} model={models.data?.find((m) => m.id === currentModel)} />
+
+              <DropdownMenu>
+                <DropdownMenuTrigger className="inline-flex h-9 items-center gap-1.5 rounded-md border border-input px-3 text-sm hover:bg-accent md:hidden">
+                  <History className="h-4 w-4" /> {t('assistant:conversations')}
+                </DropdownMenuTrigger>
+                <DropdownMenuContent>
+                  <DropdownMenuItem onClick={() => void startNewConversation()}>
+                    <MessageSquarePlus className="h-4 w-4" /> {t('assistant:newConversation')}
+                  </DropdownMenuItem>
+                  {conversations.data?.map((c) => (
+                    <DropdownMenuItem key={c.id} onClick={() => void loadConversation(c.id)}>
+                      {c.id === conversationId ? <Check className="h-4 w-4 shrink-0" /> : <span className="w-4 shrink-0" />}
+                      <span className="flex min-w-0 flex-col items-start">
+                        <span className="max-w-56 truncate">{c.title || t('assistant:newConversation')}</span>
+                        <span className="text-xs text-muted-foreground">{relativeTime(c.lastMessageAt)}</span>
+                      </span>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon-sm"
+                        aria-label={c.title ? t('assistant:deleteConversation', { title: c.title }) : t('assistant:deleteNewConversation')}
+                        data-testid="assistant-delete-conversation"
+                        className="ml-auto text-muted-foreground hover:text-destructive"
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          e.preventDefault()
+                          void deleteConversation(c.id)
+                        }}
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </Button>
+                    </DropdownMenuItem>
+                  ))}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </>
+          }
         />
-        <Button
-          size="icon"
-          aria-label={t('common:actions.send')}
-          disabled={isStreaming || Boolean(pendingConfirm) || !input.trim()}
-          onClick={() => void sendMessage()}
-        >
-          <Send className="h-4 w-4" />
-        </Button>
+
+        {session?.isPlatformAdmin && proposals === '1' ? <McpProposals /> : null}
+
+        <div ref={scrollRef} className="flex min-h-0 flex-1 flex-col overflow-y-auto rounded-lg border bg-card p-4">
+          <div className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-3">
+            {messages.length === 0 && !liveText && !isStreaming ? (
+              <div className="flex flex-1 flex-col items-center justify-center gap-3 py-10" data-testid="assistant-empty-state">
+                <p className="max-w-md text-center text-sm text-muted-foreground">
+                  {t('assistant:intro')}
+                </p>
+                <div className="flex flex-wrap justify-center gap-2">
+                  {SUGGESTIONS.map((suggestion) => (
+                    // native: suggestion pill chip
+                    <button
+                      key={suggestion}
+                      type="button"
+                      data-testid="assistant-suggestion"
+                      disabled={isStreaming}
+                      onClick={() => void sendMessage(suggestion)}
+                      className="rounded-full border px-3 py-1.5 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground disabled:opacity-50"
+                    >
+                      {suggestion}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ) : null}
+
+            {messages.map((m) => (
+              <ChatBubble key={m.id} message={m} />
+            ))}
+
+            {liveText || liveTools.length > 0 ? (
+              <div className="flex flex-col gap-1">
+                <ToolLine tools={liveTools} />
+                <ChatBubble message={{ id: 'live', role: 'assistant', text: liveText }} streaming />
+              </div>
+            ) : null}
+
+            {isStreaming && !liveText && liveTools.length === 0 ? (
+              <p className="pl-8 text-xs text-muted-foreground">{t('assistant:thinking')}</p>
+            ) : null}
+
+            {pendingConfirm ? (
+              <Card className="border-warning-text/40">
+                <CardContent className="space-y-3 pt-4">
+                  <p className="text-sm font-medium">{t('assistant:confirmNeeded', { toolName: pendingConfirm.toolName })}</p>
+                  <p className="text-sm text-muted-foreground">{pendingConfirm.summary}</p>
+                  <div className="flex gap-2">
+                    <Button onClick={() => void resolveConfirm(true)}>
+                      <Check className="h-4 w-4" /> {t('assistant:approve')}
+                    </Button>
+                    <Button variant="outline" onClick={() => void resolveConfirm(false)}>
+                      <X className="h-4 w-4" /> {t('assistant:reject')}
+                    </Button>
+                  </div>
+                </CardContent>
+              </Card>
+            ) : null}
+          </div>
+        </div>
+
+        {(scheduled.data?.length ?? 0) > 0 ? (
+          <div className="mx-auto flex w-full max-w-3xl flex-wrap items-center gap-2" data-testid="assistant-scheduled-chips">
+            {scheduled.data!.slice(0, 6).map((run) => (
+              <span key={run.id} className="inline-flex max-w-xs items-center gap-1.5 rounded-full border bg-card py-1 pl-2 pr-1 text-xs text-muted-foreground">
+                <CalendarClock className="h-3 w-3 shrink-0" />
+                <span className="truncate">
+                  {run.kind === 'reminder' ? run.text : run.prompt}
+                </span>
+                <span className="tnum shrink-0 text-xs">
+                  {new Date(run.runAt).toLocaleString(intlTag(), { timeZone: companyTimeZone(), day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}
+                </span>
+                {/* native: chip remove button */}
+                <button
+                  type="button"
+                  aria-label={t('assistant:cancelScheduled')}
+                  className="rounded-full p-0.5 hover:bg-accent hover:text-foreground"
+                  onClick={() => void cancelScheduledRun(run.id)}
+                >
+                  <X className="h-3 w-3" />
+                </button>
+              </span>
+            ))}
+            {(scheduled.data?.length ?? 0) > 6 ? <span className="text-xs text-muted-foreground">{t('assistant:moreScheduled', { count: scheduled.data!.length - 6 })}</span> : null}
+          </div>
+        ) : null}
+
+        {/* arbitrary: transition on border and shadow only */}
+        <div className="mx-auto flex w-full max-w-3xl items-end gap-1 rounded-md border border-input p-1 transition-[border-color,box-shadow] duration-150 ease-out focus-within:ring-1 focus-within:ring-ring">
+          <Textarea
+            ref={textareaRef}
+            className="min-h-0 flex-1 resize-none overflow-hidden border-0 px-2 py-1 focus-visible:ring-0"
+            rows={1}
+            placeholder={t('assistant:placeholder')}
+            value={input}
+            maxLength={INPUT_MAX_CHARS}
+            disabled={isStreaming || Boolean(pendingConfirm)}
+            onChange={(e) => {
+              setInput(e.target.value)
+              resizeTextarea()
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault()
+                void sendMessage()
+              }
+            }}
+          />
+          <Button
+            size="icon"
+            aria-label={t('common:actions.send')}
+            disabled={isStreaming || Boolean(pendingConfirm) || !input.trim()}
+            onClick={() => void sendMessage()}
+          >
+            <Send className="h-4 w-4" />
+          </Button>
+        </div>
       </div>
     </div>
   )
