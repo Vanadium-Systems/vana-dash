@@ -9,6 +9,8 @@ import { useMe } from '@/shared/hooks/use-me'
 import { api } from '@/shared/lib/api'
 import { t } from '@/shared/lib/i18n'
 import type { ChatStreamEvent } from '@/shared/lib/types'
+import { rasina } from '@/shared/lib/rasina'
+import { cn } from '@/shared/lib/utils'
 import { hasNativeCall, nativeRing } from '@/shared/lib/native-call'
 import { saveCallKey } from './call-keys'
 
@@ -209,38 +211,42 @@ export function IncomingCallOverlay() {
     navigate(key ? `/calls/${callId}#k=${encodeURIComponent(key)}` : `/calls/${callId}`)
   }
 
+  const resin = rasina(incoming.callerUserId)
   const KindIcon = incoming.kind === 'audio' ? Phone : Video
 
   return (
     <div
       role="alertdialog"
       aria-label={t('messages:calls.incomingTitle', { name: incoming.callerName })}
-      className="glass fixed inset-x-3 top-3 z-overlay rounded-lg border p-4 shadow-lg md:inset-x-auto md:left-1/2 md:top-6 md:w-96 md:-translate-x-1/2"
+      className="glass fixed inset-x-3 top-3 z-overlay rounded-lg border shadow-lg md:inset-x-auto md:left-1/2 md:top-6 md:w-96 md:-translate-x-1/2"
     >
-      <div className="flex items-center gap-4">
-        <div className="relative flex h-14 w-14 shrink-0 items-center justify-center">
-          <span className="absolute inset-0 rounded-full bg-primary/25 motion-safe:animate-ping" aria-hidden /> {/* slop-ok: the ring made visible, off with reduced motion */}
-          <span className="relative flex h-14 w-14 items-center justify-center rounded-full bg-primary/15 text-lg font-semibold text-primary">
-            {initials(incoming.callerName)}
-          </span>
+      {/* Inside and not on the popup: `.rz` is position: relative, the popup is fixed. */}
+      <div className={cn(resin.className, 'on-light rounded-lg p-4')} style={resin.style}>
+        <div className="flex items-center gap-4">
+          <div className="relative flex h-14 w-14 shrink-0 items-center justify-center">
+            <span className="absolute inset-0 rounded-full bg-primary/25 motion-safe:animate-ping" aria-hidden /> {/* slop-ok: the ring made visible, off with reduced motion */}
+            <span className="relative flex h-14 w-14 items-center justify-center rounded-full bg-primary/25 text-lg font-semibold text-foreground">
+              {initials(incoming.callerName)}
+            </span>
+          </div>
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-base font-semibold">{incoming.callerName}</p>
+            <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
+              <KindIcon className="h-4 w-4 shrink-0" />
+              {incoming.kind === 'audio' ? t('messages:calls.incomingAudio') : t('messages:calls.incomingVideo')}
+            </p>
+          </div>
         </div>
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-base font-semibold">{incoming.callerName}</p>
-          <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
-            <KindIcon className="h-4 w-4 shrink-0" />
-            {incoming.kind === 'audio' ? t('messages:calls.incomingAudio') : t('messages:calls.incomingVideo')}
-          </p>
+        <div className="mt-4 grid grid-cols-2 gap-2">
+          <Button type="button" variant="destructive" size="lg" onClick={() => void decline()}>
+            <PhoneOff className="h-4 w-4" />
+            {t('messages:calls.decline')}
+          </Button>
+          <Button type="button" size="lg" onClick={accept} disabled={busy}>
+            <KindIcon className="h-4 w-4" />
+            {t('messages:calls.accept')}
+          </Button>
         </div>
-      </div>
-      <div className="mt-4 grid grid-cols-2 gap-2">
-        <Button type="button" variant="destructive" size="lg" onClick={() => void decline()}>
-          <PhoneOff className="h-4 w-4" />
-          {t('messages:calls.decline')}
-        </Button>
-        <Button type="button" size="lg" onClick={accept} disabled={busy}>
-          <KindIcon className="h-4 w-4" />
-          {t('messages:calls.accept')}
-        </Button>
       </div>
     </div>
   )

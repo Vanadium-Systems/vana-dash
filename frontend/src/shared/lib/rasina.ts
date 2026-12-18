@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react'
 
-const MODELS = ['rz-s1', 'rz-s2', 'rz-s3', 'rz-s4', 'rz-s5', 'rz-s7', 'rz-s8', 'rz-s10'] as const
+const MODELS = ['rz-s1', 'rz-s3', 'rz-s7', 'rz-s10', 'rz-s12', 'rz-s13', 'rz-s14', 'rz-s15'] as const
 
 function hash(text: string): number {
   let h = 2166136261

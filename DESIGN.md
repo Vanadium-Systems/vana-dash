@@ -36,15 +36,25 @@ the height; the main action of a screen is visible without scrolling at 1280×62
 
 | | Work screens (lists, forms, reports) | Moments (Home, the peak success, popups) |
 |---|---|---|
-| Background | `--background`, flat | the **window** (Home only) |
+| Background | `--background` + the light, still and dim | the **window** (Home only) + the light, moving |
 | Material | opaque surfaces, fine lines | the **resin** (`.rasina`) |
 | Motion | feedback, 150 / 300ms | slow breathing (18s), the horizon drawn under the toast |
 | Colour | ~90% neutral, ~5% states, ~5% action | the window's light on the resin |
 
-The resin is allowed in four places only: the active item in the sidebar, popups (menus, Ctrl K,
-toasts), the "Următorul pas" card and the button on the Home window. Anywhere else it stops
+The resin is allowed in these places only: the active item in the sidebar and in the phone's bottom
+bar, popups (menus, Ctrl K, toasts, an incoming call), the "Următorul pas" card, the button on the
+Home window and the assistant button. It takes the colours of the hour, like the light; a palette
+other than Vanadium keeps its own. Anywhere else it stops
 meaning anything (`grep -rn "rasina" frontend/src` is part of review). The window exists only on
 Home.
+
+**The light** (`shared/components/Backdrop.tsx`) is what the window lets into the room: the colours
+of its hour (`MOMENT_LIGHT`), over the whole height of the page, on top of the neutral
+`--background`. It moves slowly on Home and login; on every other page it is one still frame at 36%.
+The sidebar has a light of its own, always moving, and the assistant dock is `.glass`; tables, cards and forms stay opaque. On
+touch devices and without WebGL it is a CSS gradient. `--light` is the strength: raise it only with
+the contrast of the grey text measured again (4.5:1 on the brightest spot). `.on-light` (Home and
+the sidebar) moves `--muted-foreground` and `--text-3` one step away from the light for this reason.
 
 ## Tokens (`frontend/src/index.css`, `tailwind.config.js`)
 
@@ -272,7 +282,7 @@ Actions in plain sight, not on hover. Since 2026-11 every screen uses the same a
   no new native control outside `ui/` without a comment, no geometry override on a control, no hex.
 - No `window.confirm`, no `type="number"`, no raw colour primitive in a page:
   `grep -rnE 'window\.confirm|type="number"|(text|bg|border)-(gray|slate|zinc)-[0-9]' frontend/src/modules`
-- No resin and no window outside Home, the active nav item and popups: `grep -rn "rasina" frontend/src`.
+- No resin outside the places in "Two layers", no window outside Home: `grep -rn "rasina" frontend/src`.
 - Screenshots at 1280×624 and 360×780, both themes; the main action visible at 1280×624.
 - `audit_fit.sh` at 360 / 768 / 1024 / 1280: no horizontal scroll anywhere.
 - Text contrast on both themes (`--text-3` ≥ 4.5:1, also on the selected row).

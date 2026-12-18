@@ -33,6 +33,7 @@ import { isNative } from '@/shared/lib/native'
 import { onNativeCallAnswer } from '@/shared/lib/native-call'
 import { clearReadEmailNotifications, onNativeNotificationTap, registerNativeDeviceToken } from '@/shared/lib/native-push'
 import { MOBILE_BOTTOM_TOS, NAV_GROUP_ORDER, findNavItem, isNavItemActive, navGroupLabel, canOpenNavItem } from '@/shared/lib/nav-items'
+import { Backdrop } from '@/shared/components/Backdrop'
 import { BrandMark } from '@/shared/components/BrandMark'
 import { NotificationBell } from '@/shared/components/layout/NotificationBell'
 import { ContentSkeleton } from '@/shared/components/layout/ShellSkeleton'
@@ -444,9 +445,11 @@ export function AppLayout() {
   return (
     <ConfirmProvider>
     <div className="flex min-h-screen">
+      <Backdrop level={location.pathname === '/' ? 'full' : 'quiet'} />
       {isNative ? <PullToRefresh /> : null}
       {/* Desktop: sidebar lipit pe înălțimea ecranului, cu scroll propriu; documentul rămâne containerul de scroll. */}
-      <aside className={cn('sticky top-0 hidden h-dvh shrink-0 flex-col border-r bg-card md:flex', sidebar.compact ? 'w-14' : 'w-[232px]')}>
+      <aside className={cn('on-light sticky top-0 isolate hidden h-dvh shrink-0 flex-col border-r bg-card md:flex', sidebar.compact ? 'w-14' : 'w-[232px]')}>
+        <Backdrop level="full" className="absolute" />
         {renderSidebarContent(undefined, sidebar.compact)}
       </aside>
 
@@ -473,7 +476,7 @@ export function AppLayout() {
         <main
           ref={mainRef}
           onScroll={(e) => sessionStorage.setItem(`scroll:${location.key}`, String(e.currentTarget.scrollTop))}
-          className="safe-top main-pad-bottom flex-1 overflow-auto"
+          className={cn('safe-top main-pad-bottom flex-1 overflow-auto', location.pathname === '/' && 'on-light')}
         >
           {!online ? (
             <div className="px-4 pt-4 md:px-6 md:pt-6">
@@ -526,8 +529,9 @@ export function AppLayout() {
                     <span
                       className={cn(
                         'flex h-8 w-16 items-center justify-center rounded-full transition-colors duration-fast',
-                        isActive && 'bg-accent',
+                        isActive && cn(rasina(to).className, 'lit bg-accent'),
                       )}
+                      style={isActive ? rasina(to).style : undefined}
                     >
                       <Icon className="h-5 w-5" strokeWidth={isActive ? 2.2 : 1.8} />
                     </span>

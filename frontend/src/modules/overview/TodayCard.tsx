@@ -64,12 +64,12 @@ export function TodayCard() {
       ) : items.length === 0 ? (
         <p className="text-sm text-muted-foreground">{t('overview:dayList.empty')}</p>
       ) : (
-        <ul className="divide-y">
+        <ul className="gap-x-10 lg:columns-2">
           {items.map((item) => {
             const Icon = KIND_ICON[item.kind]
             const completable = item.kind === 'task' && item.prospectId && item.prospectName && item.taskKind
             return (
-              <li key={`${item.kind}:${item.id}`} className="flex items-center gap-2.5">
+              <li key={`${item.kind}:${item.id}`} className="flex break-inside-avoid items-center gap-2.5 border-b last:border-b-0">
                 {completable ? (
                   // native: round check, like a task list
                   <button

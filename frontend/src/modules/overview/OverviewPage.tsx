@@ -62,11 +62,10 @@ export function OverviewPage() {
       <HomeWindow signals={signals} firstTo={step?.to ?? (todo.items.length > 0 ? '/alerts' : null)} />
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start">
         <HomeFigures />
-        <div className="flex min-w-0 flex-col gap-6">
-          <NextStepCard step={step} />
-          <TodayCard />
-        </div>
+        <NextStepCard step={step} />
       </div>
+      {/* Full width: in the narrow column a long day left an empty hole under the figures. */}
+      <TodayCard />
       <HomeGrid />
     </div>
   )

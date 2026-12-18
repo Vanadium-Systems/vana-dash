@@ -33,7 +33,7 @@ export function Fab({ icon, label, onClick, actions }: { icon: ReactNode; label:
   const dial = Boolean(actions?.length)
 
   return (
-    <div ref={rootRef} className="fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom,0px))] right-4 z-30 flex flex-col items-end gap-3 md:hidden">
+    <div ref={rootRef} className="page-fab fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom,0px))] right-4 z-30 flex flex-col items-end gap-3 md:hidden">
       {open
         ? actions?.map((action) => (
             <button

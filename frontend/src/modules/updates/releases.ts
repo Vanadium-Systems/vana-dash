@@ -25,6 +25,15 @@ export interface Release {
 
 const SOURCES: ReleaseSource[] = [
   {
+    publishedAt: '2026-12-18T14:28:00+02:00',
+    title: { ro: 'Lumina orei în toată aplicația', en: 'The light of the hour across the app' },
+    body: {
+      ro: 'Fundalul și meniul au acum o lumină care își schimbă culorile la răsărit, ziua, la apus și noaptea, ca poza de pe Acasă. Se mișcă încet pe Acasă și în meniu și stă pe loc pe paginile de lucru și pe telefon. Aceleași culori apar pe pagina activă din meniu, pe butonul de asistent și pe cardul unui apel primit. Dacă ai ales altă paletă din Profil, rămân culorile ei. Pe Acasă, lista „Ce am de făcut azi” ocupă toată lățimea. Pe telefon, meniul din Email nu mai intră sub bara de stare, iar butonul de asistent nu mai acoperă „Compune”.',
+      en: 'The background and the menu now have a light that changes colour at sunrise, during the day, at sunset and at night, like the photo on Home. It moves slowly on Home and in the menu, and stays still on the work pages and on the phone. The same colours show on the active page in the menu, on the assistant button and on the card of an incoming call. If you picked another palette in Profile, its colours stay. On Home, the list of what you have to do today takes the full width. On the phone, the Email menu no longer slides under the status bar, and the assistant button no longer covers “Compose”.',
+    },
+    features: [],
+  },
+  {
     publishedAt: '2026-12-17T16:05:00+02:00',
     title: { ro: 'Alegi modelul și din butonul de asistent', en: 'Pick the model from the assistant button too' },
     body: {

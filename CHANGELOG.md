@@ -4,6 +4,19 @@ Notable changes, newest first. The app is deployed continuously from `main`, so 
 dated rather than versioned. What users see is also listed in the app, under Updates
 (`frontend/src/modules/updates/releases.ts`).
 
+## 2026-12-18: The light of the hour
+
+### Added
+- **A light behind the pages** (`Backdrop.tsx`): a WebGL noise shader at a fifth of the resolution, in the colours of the Home window's hour. It moves on Home and in the sidebar and is still and dimmer on work screens; touch devices and browsers without WebGL get a CSS gradient.
+- The resin also marks the active page in the phone's bottom bar, the assistant button and the incoming call card.
+
+### Changed
+- The resin takes the colours of the hour everywhere; palettes other than the default keep their own. Four of its eight textures were replaced.
+- The "Today" list on Home takes the full width, in two columns on a wide screen.
+
+### Fixed
+- On the phone, the Email folder drawer no longer goes under the status and navigation bars, and the assistant button sits above a page's floating button instead of covering it.
+
 ## 2026-11-25: Call duration and participants
 
 ### Fixed

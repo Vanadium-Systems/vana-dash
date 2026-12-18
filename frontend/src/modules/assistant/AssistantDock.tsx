@@ -9,6 +9,8 @@ import { Textarea } from '@/shared/components/ui/textarea'
 import { api } from '@/shared/lib/api'
 import { toastError } from '@/shared/lib/errors'
 import { formatNumber } from '@/shared/lib/format'
+import { rasina } from '@/shared/lib/rasina'
+import { cn } from '@/shared/lib/utils'
 import { t } from '@/shared/lib/i18n'
 import { ChatBubble, ToolLine, type BubbleMessage } from './ChatBubble'
 import { useTokenSpeed } from './token-speed'
@@ -47,6 +49,7 @@ export function AssistantDock() {
   const location = useLocation()
   const queryClient = useQueryClient()
   const [open, setOpen] = useState(false)
+  const resin = rasina('assistant')
   const [conversationId, setConversationId] = useState<string | null>(null)
   const [messages, setMessages] = useState<BubbleMessage[]>([])
   const [input, setInput] = useState('')
@@ -204,7 +207,7 @@ export function AssistantDock() {
           <div className="fixed inset-0 z-40 bg-black/40 md:hidden" onClick={() => setOpen(false)} aria-hidden="true" />
           <aside
             aria-label={t('assistant:dock.title')}
-            className="fixed inset-x-2 bottom-2 z-50 flex h-[80dvh] flex-col rounded-xl border bg-card shadow-2xl md:inset-x-auto md:bottom-20 md:right-5 md:h-[min(620px,76vh)] md:w-[400px]"
+            className="glass fixed inset-x-2 bottom-2 z-50 flex h-[80dvh] flex-col rounded-xl border shadow-2xl md:inset-x-auto md:bottom-20 md:right-5 md:h-[min(620px,76vh)] md:w-[400px]"
           >
             <div className="flex items-center gap-2 border-b px-3 py-2.5">
               <Sparkles className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
@@ -351,9 +354,12 @@ export function AssistantDock() {
         aria-expanded={open}
         title={t('assistant:dock.title')}
         onClick={() => setOpen((prev) => !prev)}
-        className="fixed right-4 bottom-[calc(4.75rem+env(safe-area-inset-bottom,0px))] md:bottom-5 md:right-5 z-40 flex h-12 w-12 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg transition hover:opacity-90"
+        className="assistant-fab fixed right-4 bottom-[calc(4.75rem+env(safe-area-inset-bottom,0px))] md:bottom-5 md:right-5 z-40 h-12 w-12 rounded-full shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
-        <Sparkles className="h-5 w-5" />
+        {/* Inside and not on the button: `.rz` is position: relative, the button is fixed. */}
+        <span className={cn('rz rz-s15 lit flex h-full w-full items-center justify-center rounded-full border border-input bg-card text-foreground')} style={resin.style}>
+          <Sparkles className="h-5 w-5" />
+        </span>
       </button>
     </>
   )

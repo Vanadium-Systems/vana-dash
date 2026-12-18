@@ -88,7 +88,7 @@ function SidebarDrawer({ open, onClose, title, children }: { open: boolean; onCl
         role="dialog"
         aria-label={title}
         data-state={state}
-        className="drawer-panel glass safe-top safe-bottom absolute inset-y-0 left-0 w-72 max-w-[85vw] touch-pan-y overflow-y-auto overscroll-contain border-r p-3"
+        className="drawer-panel glass absolute inset-y-0 left-0 w-72 max-w-[85vw] touch-pan-y overflow-y-auto overscroll-contain border-r px-3 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] pt-[calc(0.75rem+env(safe-area-inset-top,0px))]"
         onTransitionEnd={(e) => {
           if (e.target === e.currentTarget && !open) setMounted(false)
         }}
