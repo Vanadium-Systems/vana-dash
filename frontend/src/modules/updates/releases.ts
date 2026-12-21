@@ -25,6 +25,24 @@ export interface Release {
 
 const SOURCES: ReleaseSource[] = [
   {
+    publishedAt: '2026-12-21T17:41:00+02:00',
+    title: { ro: 'Emailurile vechi primesc și ele o categorie', en: 'Older emails get a category too' },
+    body: {
+      ro: 'AI-ul local trece pe rând prin emailurile mai vechi și le pune categoria: Lead, Suport, Factură sau Zgomot. La multe emailuri durează câteva ore. Din „Filtre”, în Email, alegi o singură categorie. Etichetele puse de tine rămân cum sunt.',
+      en: 'The local AI goes through older emails one by one and sets their category: Lead, Support, Invoice or Noise. With many emails this takes a few hours. Under “Filters” in Email you can pick a single category. Labels you set stay as they are.',
+    },
+    features: ['email.view'],
+  },
+  {
+    publishedAt: '2026-12-21T17:40:00+02:00',
+    title: { ro: 'Acasă și Setări nu mai sar la încărcare', en: 'Home and Settings no longer jump while loading' },
+    body: {
+      ro: 'Pe Acasă și în Setări cardurile apar deodată, la locul lor. În istoricul unui client, un apel deschide pagina lui, iar o notiță sau un task deschide tab-ul potrivit. În Email, butonul de reîmprospătare arată clar că lucrează.',
+      en: 'On Home and in Settings the cards appear together, in place. In a client’s timeline, a call opens its page, and a note or a task opens the matching tab. In Email, the refresh button clearly shows that it is working.',
+    },
+    features: [],
+  },
+  {
     publishedAt: '2026-12-21T17:14:00+02:00',
     title: { ro: 'Necititele se văd pe tab-ul din browser', en: 'Unread count on the browser tab' },
     body: {

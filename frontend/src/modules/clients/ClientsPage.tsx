@@ -1,16 +1,9 @@
 import { useQuery } from '@tanstack/react-query'
 import { BarChart3, Calculator, CheckSquare, FileText, ListChecks, Search, Settings2, ShieldCheck, Users } from 'lucide-react'
-import { useEffect, useState, type ReactNode } from 'react'
+import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { ClientsTab } from '@/modules/accounting/ClientsTab'
-import { ContractsTab } from '@/modules/accounting/ContractsTab'
-import { CalculatorTab } from '@/modules/pricing/CalculatorTab'
-import { ConfigPretTab } from '@/modules/pricing/ConfigPretTab'
-import { HealthTab } from './health/HealthTab'
-import { ListsTab } from './lists/ListsTab'
 import { ProspectsTab } from './prospects/ProspectsTab'
-import { ReportsTab } from './reports/ReportsTab'
-import { TasksPageTab } from './tasks/TasksPage'
+import { ListSkeleton } from '@/shared/components/ui/skeleton'
 import { PageHeader } from '@/shared/components/PageHeader'
 import { TabbedSection } from '@/shared/components/layout/PageSection'
 import { useMe } from '@/shared/hooks/use-me'
@@ -19,11 +12,21 @@ import { t } from '@/shared/lib/i18n'
 import { usePageActions } from '@/shared/lib/page-actions'
 import type { FeatureKey, Platform } from '@/shared/lib/types'
 
+// Prospects opens first; the other tabs' code comes when they are opened.
+const ClientsTab = lazy(() => import('@/modules/accounting/ClientsTab').then((m) => ({ default: m.ClientsTab })))
+const ContractsTab = lazy(() => import('@/modules/accounting/ContractsTab').then((m) => ({ default: m.ContractsTab })))
+const CalculatorTab = lazy(() => import('@/modules/pricing/CalculatorTab').then((m) => ({ default: m.CalculatorTab })))
+const ConfigPretTab = lazy(() => import('@/modules/pricing/ConfigPretTab').then((m) => ({ default: m.ConfigPretTab })))
+const HealthTab = lazy(() => import('./health/HealthTab').then((m) => ({ default: m.HealthTab })))
+const ListsTab = lazy(() => import('./lists/ListsTab').then((m) => ({ default: m.ListsTab })))
+const ReportsTab = lazy(() => import('./reports/ReportsTab').then((m) => ({ default: m.ReportsTab })))
+const TasksPageTab = lazy(() => import('./tasks/TasksPage').then((m) => ({ default: m.TasksPageTab })))
+
 function Frame({ children }: { children: ReactNode }) {
   return (
     <div className="space-y-6">
       <PageHeader title={t('common:nav.clients')} />
-      {children}
+      <Suspense fallback={<ListSkeleton rows={8} />}>{children}</Suspense>
     </div>
   )
 }

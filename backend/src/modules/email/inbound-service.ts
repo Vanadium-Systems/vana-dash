@@ -454,6 +454,7 @@ function buildThreadConditions(
     )
   }
   if (query?.unread) conditions.push(unreadThreadFilter(me))
+  if (query?.category) conditions.push(eq(emailThreads.aiCategory, query.category))
   // ISO strings cast in SQL: postgres.js cannot bind a Date inside a raw sql`` fragment.
   if (query?.after) conditions.push(sql`${emailThreads.lastMessageAt} >= ${query.after}::timestamptz`)
   if (query?.before) conditions.push(sql`${emailThreads.lastMessageAt} < ${query.before}::timestamptz`)

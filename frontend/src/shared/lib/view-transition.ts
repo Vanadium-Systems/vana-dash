@@ -17,10 +17,13 @@ export function transitionsEnabled() {
 
 export function navigateWithTransition(go: () => void) {
   if (!transitionsEnabled()) {
-    go()
+    // On touch the pressed state is painted first: rendering the new page in the same frame held
+    // that paint back for 200 ms on Home.
+    if (window.matchMedia('(pointer: coarse)').matches) requestAnimationFrame(() => setTimeout(go, 0))
+    else go()
     return
   }
-  document.startViewTransition(
+  const transition = document.startViewTransition(
     () =>
       new Promise<void>((resolve) => {
         routeCommitted = resolve
@@ -28,6 +31,8 @@ export function navigateWithTransition(go: () => void) {
         setTimeout(resolve, MAX_WAIT_MS)
       }),
   )
+  // A second navigation cancels the first one's animation, which rejects `ready` with an AbortError.
+  transition.ready.catch(() => undefined)
 }
 
 /** Called by the layout once the new route has rendered. */

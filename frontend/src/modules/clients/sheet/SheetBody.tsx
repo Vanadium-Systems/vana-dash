@@ -171,7 +171,7 @@ export function SheetBody({ sheet }: { sheet: ProspectSheet }) {
                   ))}
               </TabsList>
               <TabsContent value="activity" className="pt-4">
-                <ActivityTab prospectId={sheet.id} kinds={null} />
+                <ActivityTab prospectId={sheet.id} kinds={null} onOpenTab={setTab} />
               </TabsContent>
               <TabsContent value="chronology" className="pt-4">
                 <ChronologyTab

@@ -19,6 +19,7 @@ import { startCallsCloseJob } from './jobs/calls-close.js'
 import { startCalendarRemindersJob } from './jobs/calendar-reminders.js'
 import { startContractNoticeJob } from './jobs/contract-notice.js'
 import { startChatCleanupJob } from './jobs/chat-cleanup.js'
+import { startEmailClassifyJob } from './jobs/email-classify.js'
 import { startCryptoPriceSyncJob } from './jobs/crypto-price-sync.js'
 import { startAssetsPriceSyncJob } from './jobs/assets-price-sync.js'
 import { startEgressWatchJob } from './jobs/egress-watch.js'
@@ -97,6 +98,7 @@ startContractNoticeJob()
 startAssistantCleanupJob()
 startSessionsCleanupJob()
 startChatCleanupJob()
+startEmailClassifyJob()
 startScheduledTickJob()
 startCryptoPriceSyncJob()
 startAssetsPriceSyncJob()

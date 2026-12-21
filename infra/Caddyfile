@@ -64,7 +64,14 @@
 		header @hashed Cache-Control "public, max-age=31536000, immutable"
 		@unhashed not path /assets/*
 		header @unhashed Cache-Control "no-cache"
-		try_files {path} /index.html
+		# A missing source map is a 404, not index.html: PostHog tried to parse the page as JSON.
+		@spa {
+			not path *.map
+			file {
+				try_files {path} /index.html
+			}
+		}
+		rewrite @spa {file_match.relative}
 		file_server
 	}
 }

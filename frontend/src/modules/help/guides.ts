@@ -266,6 +266,10 @@ const SOURCES: GuideSource[] = [
         en: 'Each message is on one line, with a preview of the text; unread ones are bold. Open one from the list; it is marked as read only for you. On hover, the actions (archive, delete, read / unread, snooze) replace the date.',
       },
       {
+        ro: 'AI-ul local pune fiecărui email primit o categorie: Lead, Suport, Factură sau Zgomot. Din „Filtre” alegi categoria pe care vrei s-o vezi. Poate greși, așa că uită-te din când în când și în Zgomot.',
+        en: 'The local AI gives each received email a category: Lead, Support, Invoice or Noise. Under “Filters” pick the category you want to see. It can be wrong, so look through Noise now and then.',
+      },
+      {
         ro: 'Tab-ul din browser arată câte emailuri și mesaje necitite ai. Nu intră la număr emailurile marcate de AI ca zgomot, cele amânate și cele cu o etichetă fără notificări.',
         en: 'The browser tab shows how many unread emails and messages you have. Emails the AI marked as noise, snoozed ones and those under a label with notifications off are not counted.',
       },

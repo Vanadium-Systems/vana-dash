@@ -4,6 +4,23 @@ Notable changes, newest first. The app is deployed continuously from `main`, so 
 dated rather than versioned. What users see is also listed in the app, under Updates
 (`frontend/src/modules/updates/releases.ts`).
 
+## 2026-12-21: AI categories for older email, steadier loading
+
+### Added
+- **Email without an AI category is classified in the background** (`jobs/email-classify.ts`, every 10 minutes, one at a time, newest first), so older mail and mail received while the local model was off get one too. Labels are not changed. It stops after three unreachable answers in a row; any other failed thread waits a day.
+- **Filter by category** in Email (`GET /api/email/threads?category=lead|support|invoice|noise`).
+- In a client's timeline, calls open their page, and notes and tasks open their tab.
+
+### Changed
+- The cards on Home and in Settings appear together once their first load is done, for at most 1.5 seconds (`SettleIn.tsx`), instead of pushing each other down.
+- On Clients, the code of the tabs other than Prospects loads when they are opened.
+- The refresh button in Email has its own loading state; the 30-second poll no longer disables it.
+
+### Fixed
+- Missing source maps answer 404 instead of `index.html`.
+- An unhandled `AbortError` when navigating again during a page transition, and the "ResizeObserver loop" error from tables.
+- On touch screens a tap in the menu is painted before the new page renders.
+
 ## 2026-12-21: Unread count on the browser tab
 
 ### Added

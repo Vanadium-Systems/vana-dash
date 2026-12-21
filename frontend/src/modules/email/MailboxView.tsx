@@ -199,6 +199,15 @@ export function MailboxView({ view }: { view: Extract<EmailView, { kind: 'mailbo
     placeholderData: keepPreviousData,
   })
   usePageRefresh(() => threads.refetch())
+  // Its own state, not `isFetching`: the 30s poll blocked the button by itself, and a quick answer
+  // ended before the icon turned, so a press looked ignored.
+  const [refreshing, setRefreshing] = useState(false)
+  const refresh = async () => {
+    setRefreshing(true)
+    void queryClient.invalidateQueries({ queryKey: ['email', 'unread-counts'] })
+    await Promise.all([threads.refetch(), new Promise((resolve) => setTimeout(resolve, 600))])
+    setRefreshing(false)
+  }
   const items = useMemo(() => threads.data?.items ?? [], [threads.data])
   const total = threads.data?.total ?? 0
   const threadIds = useMemo(() => items.map((thread) => thread.id), [items])
@@ -364,8 +373,8 @@ export function MailboxView({ view }: { view: Extract<EmailView, { kind: 'mailbo
                 </Select>
               )
             ) : null}
-            <Button variant="ghost" size="icon" className="hidden shrink-0 sm:inline-flex" title={t('common:actions.refresh')} aria-label={t('common:actions.refresh')} disabled={threads.isFetching} onClick={() => invalidate()}>
-              <RefreshCw className={cn('h-4 w-4', threads.isFetching && 'animate-spin')} />
+            <Button variant="ghost" size="icon" className="hidden shrink-0 sm:inline-flex" title={t('common:actions.refresh')} aria-label={t('common:actions.refresh')} disabled={refreshing} onClick={() => void refresh()}>
+              <RefreshCw className={cn('h-4 w-4', refreshing && 'animate-spin')} />
             </Button>
           </div>
         )}

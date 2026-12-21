@@ -16,12 +16,15 @@ import { cn } from '@/shared/lib/utils'
 import { senderName } from './ThreadRow'
 
 const PERIODS = [7, 30, 90, 365] as const
+const CATEGORIES = ['lead', 'support', 'invoice', 'noise'] as const
+type MailCategory = (typeof CATEGORIES)[number]
 
 export interface MailFilters {
   from: string
   unread: boolean
   attachment: boolean
   starred: boolean
+  category: MailCategory | null
   days: number | null
 }
 
@@ -31,20 +34,23 @@ export function useMailFilters() {
   const [unread, setUnread] = useUrlState('unread')
   const [attachment, setAttachment] = useUrlState('att')
   const [starred, setStarred] = useUrlState('star')
+  const [category, setCategory] = useUrlState('cat')
   const [days, setDays] = useUrlState('days')
   const filters: MailFilters = {
     from,
     unread: unread === '1',
     attachment: attachment === '1',
     starred: starred === '1',
+    category: CATEGORIES.find((c) => c === category) ?? null,
     days: PERIODS.includes(Number(days) as (typeof PERIODS)[number]) ? Number(days) : null,
   }
-  const active = Boolean(filters.from || filters.unread || filters.attachment || filters.starred || filters.days)
+  const active = Boolean(filters.from || filters.unread || filters.attachment || filters.starred || filters.category || filters.days)
   const clear = () => {
     setFrom('')
     setUnread('')
     setAttachment('')
     setStarred('')
+    setCategory('')
     setDays('')
   }
   return {
@@ -55,6 +61,7 @@ export function useMailFilters() {
     setUnread: (on: boolean) => setUnread(on ? '1' : ''),
     setAttachment: (on: boolean) => setAttachment(on ? '1' : ''),
     setStarred: (on: boolean) => setStarred(on ? '1' : ''),
+    setCategory: (value: MailCategory | null) => setCategory(value ?? ''),
     setDays: (value: number | null) => setDays(value ? String(value) : ''),
   }
 }
@@ -68,6 +75,7 @@ export function filterParams(filters: MailFilters, now = new Date()): Record<str
   if (filters.unread) params.unread = 'true'
   if (filters.attachment) params.hasAttachment = 'true'
   if (filters.starred) params.isStarred = 'true'
+  if (filters.category) params.category = filters.category
   if (filters.days) params.after = new Date(now.getTime() - filters.days * 86_400_000).toISOString()
   return params
 }
@@ -209,6 +217,7 @@ export function MailSearch({
         {filters.unread ? <Chip label={t('email:filters.unread')} onRemove={() => state.setUnread(false)} /> : null}
         {filters.attachment ? <Chip label={t('email:filters.attachment')} onRemove={() => state.setAttachment(false)} /> : null}
         {filters.starred ? <Chip label={t('email:filters.starred')} onRemove={() => state.setStarred(false)} /> : null}
+        {filters.category ? <Chip label={t('email:filters.categoryChip', { category: t(`email:ai.category.${filters.category}`) })} onRemove={() => state.setCategory(null)} /> : null}
         {filters.days ? <Chip label={t('email:filters.periodChip', { count: filters.days })} onRemove={() => state.setDays(null)} /> : null}
         <ResponsiveMenu>
           <FilterMenuTrigger />
@@ -216,6 +225,11 @@ export function MailSearch({
             {filters.unread ? null : <DropdownMenuItem onClick={() => state.setUnread(true)}>{t('email:filters.unread')}</DropdownMenuItem>}
             {filters.attachment ? null : <DropdownMenuItem onClick={() => state.setAttachment(true)}>{t('email:filters.attachment')}</DropdownMenuItem>}
             {filters.starred ? null : <DropdownMenuItem onClick={() => state.setStarred(true)}>{t('email:filters.starred')}</DropdownMenuItem>}
+            {CATEGORIES.filter((category) => category !== filters.category).map((category) => (
+              <DropdownMenuItem key={category} onClick={() => state.setCategory(category)}>
+                {t('email:filters.categoryChip', { category: t(`email:ai.category.${category}`) })}
+              </DropdownMenuItem>
+            ))}
             {PERIODS.map((days) => (
               <DropdownMenuItem key={days} onClick={() => state.setDays(days)}>
                 {t('email:filters.periodChip', { count: days })}

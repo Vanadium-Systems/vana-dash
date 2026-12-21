@@ -85,6 +85,7 @@ export const ThreadsQuerySchema = z.object({
   from: z.string().trim().min(1).max(200).optional(),
   // `z.coerce.boolean()` would read "false" as true; the chips send only "true".
   unread: z.enum(['true', 'false']).transform((v) => v === 'true').optional(),
+  category: z.enum(['lead', 'support', 'invoice', 'noise']).optional(),
   after: z.string().datetime().optional(),
   before: z.string().datetime().optional(),
   sort: z.enum(['date_desc', 'date_asc', 'subject_asc']).default('date_desc'),

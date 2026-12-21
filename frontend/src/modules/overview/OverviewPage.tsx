@@ -1,3 +1,4 @@
+import { SettleIn } from '@/shared/components/SettleIn'
 import { useMe } from '@/shared/hooks/use-me'
 import { useMoneyQuery } from '@/shared/hooks/use-money-query'
 import { BASE_CURRENCY } from '@/shared/lib/locale'
@@ -60,13 +61,15 @@ export function OverviewPage() {
   return (
     <div className="space-y-6">
       <HomeWindow signals={signals} firstTo={step?.to ?? (todo.items.length > 0 ? '/alerts' : null)} />
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start">
-        <HomeFigures />
-        <NextStepCard step={step} />
-      </div>
-      {/* Full width: in the narrow column a long day left an empty hole under the figures. */}
-      <TodayCard />
-      <HomeGrid />
+      <SettleIn className="space-y-6">
+        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start">
+          <HomeFigures />
+          <NextStepCard step={step} />
+        </div>
+        {/* Full width: in the narrow column a long day left an empty hole under the figures. */}
+        <TodayCard />
+        <HomeGrid />
+      </SettleIn>
     </div>
   )
 }

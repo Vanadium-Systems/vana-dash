@@ -10,8 +10,10 @@ type TableFit = 'full' | 'no-lg' | 'no-md'
 // A callback ref, so it also works where the table appears only after loading.
 export function useTableFit<T extends HTMLElement>() {
   const observer = React.useRef<ResizeObserver | null>(null)
+  const frame = React.useRef(0)
   return React.useCallback((wrapper: T | null) => {
     observer.current?.disconnect()
+    cancelAnimationFrame(frame.current)
     observer.current = null
     if (!wrapper) return
     // A title column cut to a few letters counts as not fitting too (the subject in Sent at 1280px).
@@ -28,7 +30,12 @@ export function useTableFit<T extends HTMLElement>() {
       }
     }
     fit()
-    observer.current = new ResizeObserver(fit)
+    // In the next frame: `fit` resizes the table being observed, and doing that inside the callback
+    // raises "ResizeObserver loop completed with undelivered notifications".
+    observer.current = new ResizeObserver(() => {
+      cancelAnimationFrame(frame.current)
+      frame.current = requestAnimationFrame(fit)
+    })
     observer.current.observe(wrapper)
     const table = wrapper.querySelector('table')
     if (table) observer.current.observe(table)

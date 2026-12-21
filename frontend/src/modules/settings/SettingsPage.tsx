@@ -2,6 +2,7 @@ import { App } from '@capacitor/app'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { Loader2, Smartphone } from 'lucide-react'
 import { toast } from 'sonner'
+import { SettleIn } from '@/shared/components/SettleIn'
 import { PageHeader } from '@/shared/components/PageHeader'
 import { useMe } from '@/shared/hooks/use-me'
 import { Button } from '@/shared/components/ui/button'
@@ -61,21 +62,23 @@ export function SettingsPage() {
   return (
     <div className="space-y-6">
       <PageHeader title={t('common:nav.settings')} />
-      {can('setari.firma') ? <CompanyProfileCard /> : null}
-      {can('clienti.view') ? <ClientsSettings /> : null}
-      {can('setari.joburi') ? <OpsJobsSettingsCard /> : null}
-      {can('setari.joburi') ? <HostSecurityCard /> : null}
-      {can('setari.analitica') ? <AnalyticsSettingsCard /> : null}
-      {can('setari.apeluri') ? <LiveKitSettingsCard /> : null}
-      {can('setari.asistent') ? <AssistantProvidersCard /> : null}
-      {can('investitii.setari') ? (
-        <>
-          <CryptoSettingsCard />
-          <AssetsSettingsCard />
-        </>
-      ) : null}
-      <PhoneCallCheckCard />
-      <MobileAppCard />
+      <SettleIn className="space-y-6">
+        {can('setari.firma') ? <CompanyProfileCard /> : null}
+        {can('clienti.view') ? <ClientsSettings /> : null}
+        {can('setari.joburi') ? <OpsJobsSettingsCard /> : null}
+        {can('setari.joburi') ? <HostSecurityCard /> : null}
+        {can('setari.analitica') ? <AnalyticsSettingsCard /> : null}
+        {can('setari.apeluri') ? <LiveKitSettingsCard /> : null}
+        {can('setari.asistent') ? <AssistantProvidersCard /> : null}
+        {can('investitii.setari') ? (
+          <>
+            <CryptoSettingsCard />
+            <AssetsSettingsCard />
+          </>
+        ) : null}
+        <PhoneCallCheckCard />
+        <MobileAppCard />
+      </SettleIn>
     </div>
   )
 }

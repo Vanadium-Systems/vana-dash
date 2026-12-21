@@ -68,16 +68,6 @@ export function ConversationList({ meId, onNew }: { meId: string; onNew: () => v
     positions.current = next
   }, [order])
 
-  if (conversations.isPending) {
-    return (
-      <div className="space-y-2 p-3" aria-busy="true">
-        {[0, 1, 2, 3].map((i) => (
-          <Skeleton key={i} className="h-12 w-full" />
-        ))}
-      </div>
-    )
-  }
-
   if (conversations.isError) {
     return (
       <p className="p-4 text-sm">
@@ -92,10 +82,12 @@ export function ConversationList({ meId, onNew }: { meId: string; onNew: () => v
     )
   }
 
-  const groups = conversations.data.filter((c) => c.kind === 'group')
-  const direct = conversations.data.filter((c) => c.kind === 'dm')
+  // While loading, the title and the search are already in place, so the rows do not move down.
+  const loaded = conversations.data ?? []
+  const groups = loaded.filter((c) => c.kind === 'group')
+  const direct = loaded.filter((c) => c.kind === 'dm')
 
-  if (conversations.data.length === 0) {
+  if (!conversations.isPending && loaded.length === 0) {
     return (
       <EmptyState
         kind="new"
@@ -133,9 +125,16 @@ export function ConversationList({ meId, onNew }: { meId: string; onNew: () => v
         </div>
         {term.trim() ? <p className="mt-1 text-xs text-muted-foreground">{t('messages:list.searchHint')}</p> : null}
       </div>
-      <div ref={listRef} className="scroll-subtle min-h-0 flex-1 overflow-y-auto pb-2">
+      <div ref={listRef} className="scroll-subtle min-h-0 flex-1 overflow-y-auto pb-2" aria-busy={conversations.isPending}>
+        {conversations.isPending ? (
+          <div className="space-y-2 px-3 pt-2">
+            {[0, 1, 2, 3].map((i) => (
+              <Skeleton key={i} className="h-12 w-full" />
+            ))}
+          </div>
+        ) : null}
         {searching ? (
-          <MessageSearchResults term={searched} meId={meId} conversations={conversations.data} />
+          <MessageSearchResults term={searched} meId={meId} conversations={loaded} />
         ) : null}
         {!searching && groups.length > 0 ? (
           <Section title={t('messages:list.groups')}>

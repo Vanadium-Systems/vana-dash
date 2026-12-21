@@ -523,6 +523,7 @@
     "done": "Amânat până {{when}}"
   },
   "filters": {
+    "categoryChip": "Categorie: {{category}}",
     "attachment": "Are atașament",
     "fromChip": "De la: {{address}}",
     "fromHint": "De la… (scrie în căutare)",

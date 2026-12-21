@@ -1,4 +1,4 @@
-import { and, eq, isNull } from 'drizzle-orm'
+import { and, desc, eq, isNull, sql } from 'drizzle-orm'
 import type { FastifyBaseLogger } from 'fastify'
 import { z } from 'zod'
 import { config } from '../../shared/config.js'
@@ -216,6 +216,71 @@ export function enqueueEmailClassification(
       else console.warn(`[email-ai] classification failed for thread=${threadId} message=${messageId}: ${msg}`)
     }
   })
+}
+
+const RETRY_AFTER_MS = 24 * 60 * 60 * 1000
+const MAX_OFFLINE_IN_A_ROW = 3
+// shortcut: kept in memory, so a restart tries the failed ones again; a column if they pile up.
+const retryAfter = new Map<string, number>()
+
+/**
+ * Categories for threads that have none: mail from before the classifier existed, or received while
+ * the local model was off. One at a time, newest first. Labels are left alone: on old mail they
+ * would change what the person already sorted. A thread that fails waits a day.
+ */
+export async function classifyPendingThreads(): Promise<number> {
+  if (!isEmailAiConfigured()) return 0
+  const pending = await db
+    .select({ id: emailThreads.id })
+    .from(emailThreads)
+    .where(
+      and(
+        isNull(emailThreads.deletedAt),
+        isNull(emailThreads.aiCategory),
+        sql`EXISTS (SELECT 1 FROM email_messages m WHERE m.thread_id = ${emailThreads.id} AND m.direction = 'in'
+          AND m.folder NOT IN ('trash', 'spam') AND m.deleted_at IS NULL)`,
+      ),
+    )
+    .orderBy(desc(emailThreads.lastMessageAt))
+
+  let done = 0
+  let offline: string[] = []
+  for (const { id } of pending) {
+    if ((retryAfter.get(id) ?? 0) > Date.now()) continue
+    const [message] = await db
+      .select({ id: emailMessages.id, from: emailMessages.fromAddress, subject: emailMessages.subject, bodyText: emailMessages.bodyText })
+      .from(emailMessages)
+      .where(and(eq(emailMessages.threadId, id), eq(emailMessages.direction, 'in'), isNull(emailMessages.deletedAt)))
+      .orderBy(desc(emailMessages.createdAt))
+      .limit(1)
+    if (!message) continue
+    try {
+      const result = await classifyEmailLocal({ from: message.from, subject: message.subject, bodyText: message.bodyText ?? '' })
+      // Still without a category: a message received meanwhile was classified on its own.
+      await db
+        .update(emailThreads)
+        .set({
+          aiCategory: result.category,
+          aiPriority: result.priority,
+          aiConfidence: result.confidence.toFixed(2),
+          aiNeedsReply: result.needsReply,
+          aiClassifiedMessageId: message.id,
+          aiUpdatedAt: new Date(),
+        })
+        .where(and(eq(emailThreads.id, id), isNull(emailThreads.aiCategory)))
+      done += 1
+      offline = []
+    } catch (err) {
+      retryAfter.set(id, Date.now() + RETRY_AFTER_MS)
+      if (!(err instanceof EmailAiOfflineError)) continue
+      offline.push(id)
+      if (offline.length < MAX_OFFLINE_IN_A_ROW) continue
+      // The model is off, not these emails at fault: the next run starts with them again.
+      for (const failed of offline) retryAfter.delete(failed)
+      break
+    }
+  }
+  return done
 }
 
 export async function summarizeThreadForUser(

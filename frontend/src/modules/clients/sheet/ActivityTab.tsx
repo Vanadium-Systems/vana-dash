@@ -1,5 +1,6 @@
 import type { InfiniteData } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
+import { Link } from 'react-router-dom'
 import { Button } from '@/shared/components/ui/button'
 import { EmptyState } from '@/shared/components/ui/empty-state'
 import { ListSkeleton } from '@/shared/components/ui/skeleton'
@@ -112,18 +113,38 @@ function describe(row: TimelineRow, statuses: ProspectStatusEntry[]): ReactNode 
   }
 }
 
-export function timelineEntries(data: InfiniteData<TimelinePage> | undefined, kinds: TimelineKind[] | null, statuses: ProspectStatusEntry[]): TimelineEntry[] {
+const ROW_CLASS = 'block w-full rounded-sm text-left underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
+
+/** A row opens the thing it is about: a call its page, a note or a task its tab on this sheet. */
+function linked(row: TimelineRow, body: ReactNode, onOpenTab?: (tab: 'notes' | 'tasks') => void): ReactNode {
+  if (row.kind === 'call') return <Link to={`/calls/${row.id}`} className={ROW_CLASS}>{body}</Link>
+  const tab = row.kind === 'task' ? 'tasks' : row.kind === 'note' || row.kind === 'voice' ? 'notes' : null
+  if (!tab || !onOpenTab) return body
+  return (
+    // native: a text row, not a button's shape
+    <button type="button" className={ROW_CLASS} onClick={() => onOpenTab(tab)}>
+      {body}
+    </button>
+  )
+}
+
+export function timelineEntries(
+  data: InfiniteData<TimelinePage> | undefined,
+  kinds: TimelineKind[] | null,
+  statuses: ProspectStatusEntry[],
+  onOpenTab?: (tab: 'notes' | 'tasks') => void,
+): TimelineEntry[] {
   const rows = data?.pages.flatMap((page) => page.entries) ?? []
   return rows
     .filter((row) => !kinds || kinds.includes(row.kind))
     .flatMap((row) => {
       const body = describe(row, statuses)
-      return body === null ? [] : [{ id: `${row.kind}-${row.id}`, author: row.author, at: row.at, text: body }]
+      return body === null ? [] : [{ id: `${row.kind}-${row.id}`, author: row.author, at: row.at, text: linked(row, body, onOpenTab) }]
     })
 }
 
 /** The activity list and, with `kinds`, the Emails and Calls tabs: the same stream, narrowed. */
-export function ActivityTab({ prospectId, kinds }: { prospectId: string; kinds: TimelineKind[] | null }) {
+export function ActivityTab({ prospectId, kinds, onOpenTab }: { prospectId: string; kinds: TimelineKind[] | null; onOpenTab?: (tab: 'notes' | 'tasks') => void }) {
   const timeline = useTimeline(prospectId)
   const statuses = useStatuses().data ?? []
   if (timeline.isPending) return <ListSkeleton rows={5} />
@@ -140,7 +161,7 @@ export function ActivityTab({ prospectId, kinds }: { prospectId: string; kinds: 
       />
     )
   }
-  const entries = timelineEntries(timeline.data, kinds, statuses)
+  const entries = timelineEntries(timeline.data, kinds, statuses, onOpenTab)
   return (
     <div className="space-y-4">
       {entries.length === 0 && !timeline.hasNextPage ? (

@@ -188,6 +188,18 @@ describe('listThreads: filters', () => {
   })
 })
 
+describe('listThreads: AI category', () => {
+  it('shows only the threads of the category', async () => {
+    const invoice = await makeThread({ from: 'billing@example.com' })
+    const unsorted = await makeThread({ from: 'other@example.com' })
+    const id = invoice.thread.id
+    await db.update(emailThreads).set({ aiCategory: 'invoice' }).where(eq(emailThreads.id, id))
+    const rows = await listThreads(everything, { category: 'invoice', limit: 200 })
+    expect(rows.map((r) => r.id)).toContain(id)
+    expect(rows.map((r) => r.id)).not.toContain(unsorted.thread.id)
+  })
+})
+
 describe('suggestSearch', () => {
   it('never returns a thread or an address from a mailbox the person cannot see', async () => {
     // A token only these two threads carry, so the 5-row limit cannot push them out.
