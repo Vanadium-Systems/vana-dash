@@ -8,11 +8,12 @@ import { useUrlState } from './use-url-state'
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
 function mount(initialUrl: string) {
-  const probe = { value: '', set: (_: string) => {}, url: '' }
+  const probe = { value: '', set: (_: string) => {}, setTag: (_: string) => {}, url: '' }
   function Probe() {
     const [value, set] = useUrlState('q', 'all')
+    const [, setTag] = useUrlState('tag')
     const location = useLocation()
-    Object.assign(probe, { value, set, url: location.pathname + location.search })
+    Object.assign(probe, { value, set, setTag, url: location.pathname + location.search })
     return null
   }
   const root = createRoot(document.createElement('div'))
@@ -35,6 +36,15 @@ describe('useUrlState', () => {
   it('removes the param when set back to the default', () => {
     const probe = mount('/x?q=abc&page=2')
     act(() => probe.set('all'))
+    expect(probe.url).toBe('/x?page=2')
+  })
+
+  it('keeps every change made in the same tick', () => {
+    const probe = mount('/x?q=abc&tag=old&page=2')
+    act(() => {
+      probe.set('all')
+      probe.setTag('')
+    })
     expect(probe.url).toBe('/x?page=2')
   })
 })

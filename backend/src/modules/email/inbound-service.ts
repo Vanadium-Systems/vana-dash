@@ -1,6 +1,6 @@
-import { and, asc, desc, eq, inArray, isNull, or, sql, type SQL } from 'drizzle-orm'
+import { and, asc, desc, eq, inArray, isNull, sql, type SQL } from 'drizzle-orm'
 import type { FastifyBaseLogger } from 'fastify'
-import { foldDiacritics, foldedIlike } from '../../shared/lib/text.js'
+import { foldDiacritics, foldedIlike, foldedSql } from '../../shared/lib/text.js'
 import type { z } from 'zod'
 import { db } from '../../shared/db/client.js'
 import {
@@ -386,6 +386,52 @@ export async function processCloudflareInboundWebhookEvent(data: CloudflareInbou
 
 // ── Threads (API autentificat) ──────────────────────────────────────────────
 
+const MAX_SEARCH_WORDS = 8
+const TYPO_MIN_CHARS = 5
+const TYPO_SIMILARITY = 0.38
+
+function searchWords(q: string | undefined): string[] {
+  return [...new Set((q ?? '').split(/\s+/).filter((word) => /[\p{L}\p{N}]/u.test(word)))].slice(0, MAX_SEARCH_WORDS)
+}
+
+/**
+ * The word is somewhere in the thread: subject, people, text or a file name; part of a word is
+ * enough, with or without diacritics.
+ * shortcut: scans the text of every message, fine at a few MB; a tsvector column past ~50 MB.
+ */
+function threadHasWord(word: string): SQL {
+  return sql`(
+    ${foldedIlike(sql`${emailThreads.subject} || ' ' || array_to_string(${emailThreads.participants}, ' ')`, word)}
+    OR ${emailThreads.id} IN (SELECT m.thread_id FROM email_messages m WHERE m.deleted_at IS NULL
+        AND ${foldedIlike(sql`concat_ws(' ', m.subject, m.from_address, m.to_address, m.body_text)`, word)})
+    OR ${emailThreads.id} IN (SELECT m.thread_id FROM email_messages m JOIN email_attachments a ON a.message_id = m.id
+        WHERE m.deleted_at IS NULL AND a.deleted_at IS NULL AND ${foldedIlike(sql`a.filename`, word)})
+  )`
+}
+
+/**
+ * Every word of the search has to match, each one anywhere in the thread. A word found nowhere is
+ * taken as a typo and compared with the subject and the addresses; doing that for every word made
+ * "contract" bring in all the mail to contact@.
+ */
+async function searchConditions(q: string | undefined): Promise<SQL[]> {
+  const conditions: SQL[] = []
+  for (const word of searchWords(q)) {
+    const exact = threadHasWord(word)
+    const folded = foldDiacritics(word)
+    const found = folded.length < TYPO_MIN_CHARS || (await db.select({ id: emailThreads.id }).from(emailThreads).where(and(isNull(emailThreads.deletedAt), exact)).limit(1)).length > 0
+    if (found) {
+      conditions.push(exact)
+      continue
+    }
+    conditions.push(sql`greatest(
+      strict_word_similarity(${folded}, ${foldedSql(emailThreads.subject)}),
+      strict_word_similarity(${folded}, ${foldedSql(sql`array_to_string(${emailThreads.participants}, ' ')`)})
+    ) >= ${TYPO_SIMILARITY}`)
+  }
+  return conditions
+}
+
 /**
  * Filtrele comune listThreads/countThreads — un thread apare dacă ARE CEL PUȚIN UN mesaj care
  * se potrivește filtrului (folder/label/starred/search/atașament), nu dacă TOATE mesajele se
@@ -458,23 +504,6 @@ function buildThreadConditions(
   // ISO strings cast in SQL: postgres.js cannot bind a Date inside a raw sql`` fragment.
   if (query?.after) conditions.push(sql`${emailThreads.lastMessageAt} >= ${query.after}::timestamptz`)
   if (query?.before) conditions.push(sql`${emailThreads.lastMessageAt} < ${query.before}::timestamptz`)
-  if (query?.q) {
-    // Fuzzy (2026-09-03, bug real Stefan: "dacă nu dau FIX adresa sau titlul nu-l găsește") —
-    // `plainto_tsquery` singur cere match exact de cuvinte întregi și nu acoperea deloc
-    // adresele participanților (`email_threads.participants`). Acum: tsvector pe subiect+corp
-    // (rapid, index GIN existent) SAU similaritate trigram pe subiect (typo/parțial) SAU
-    // adresa unui participant conține termenul (substring, insensibil la caz).
-    conditions.push(
-      sql`(
-        EXISTS (SELECT 1 FROM email_messages m WHERE m.thread_id = ${emailThreads.id} AND m.deleted_at IS NULL
-            AND to_tsvector('simple', coalesce(m.subject,'') || ' ' || coalesce(m.body_text,''))
-                @@ plainto_tsquery('simple', ${query.q}))
-        OR similarity(${emailThreads.subject}, ${query.q}) > 0.2
-        OR EXISTS (SELECT 1 FROM unnest(${emailThreads.participants}) p WHERE p ILIKE ${'%' + query.q + '%'})
-      )`,
-    )
-  }
-
   return conditions
 }
 
@@ -484,7 +513,7 @@ export async function countThreads(
   me: SessionUser,
   query?: Partial<z.infer<typeof ThreadsQuerySchema>>,
 ): Promise<number> {
-  const conditions = buildThreadConditions(me, query, await mailboxAddresses(me))
+  const conditions = [...buildThreadConditions(me, query, await mailboxAddresses(me)), ...(await searchConditions(query?.q))]
   const [row] = await db
     .select({ count: sql<number>`count(*)::int` })
     .from(emailThreads)
@@ -499,7 +528,7 @@ export async function listThreads(
   query?: Partial<z.infer<typeof ThreadsQuerySchema>>,
 ): Promise<EmailThreadListItem[]> {
   const mailboxScope = await mailboxAddresses(me)
-  const conditions = buildThreadConditions(me, query, mailboxScope)
+  const conditions = [...buildThreadConditions(me, query, mailboxScope), ...(await searchConditions(query?.q))]
 
   const orderBy =
     query?.sort === 'date_asc' ? asc(emailThreads.lastMessageAt)
@@ -596,6 +625,7 @@ export async function listThreads(
     ORDER BY m.thread_id, m.created_at DESC
   `)
   const snippetByThread = new Map(Array.from(snippets, (r) => [r.thread_id, r.snippet]))
+  for (const [id, snippet] of await matchSnippets(query?.q, threadIds, mailboxScope)) snippetByThread.set(id, snippet)
 
   const lastReadByThread = new Map(reads.map((r) => [r.threadId, r.lastReadAt.getTime()]))
   const unreadByThread = new Set<string>()
@@ -611,6 +641,8 @@ export async function listThreads(
     const attachmentNames = attachments.map((a) => a.filename)
     return {
       ...thread,
+      // Only in the opened thread, where its messages are checked against the person's mailboxes.
+      aiSummary: null,
       latestMessageId: s?.id ?? null,
       fromAddress: s?.fromAddress ?? null,
       toAddress: s?.toAddress ?? null,
@@ -623,6 +655,22 @@ export async function listThreads(
       snippet: snippetByThread.get(thread.id) ?? '',
     }
   })
+}
+
+/** While searching, the row shows the text around the match instead of the start of the last message. */
+async function matchSnippets(q: string | undefined, threadIds: string[], mailboxScope: string[] | null): Promise<Array<[string, string]>> {
+  const word = searchWords(q).sort((a, b) => b.length - a.length)[0]
+  if (!word) return []
+  const rows = await db
+    .selectDistinctOn([emailMessages.threadId], {
+      threadId: emailMessages.threadId,
+      at: sql<number>`strpos(${foldedSql(emailMessages.bodyText)}, ${foldDiacritics(word)})`.mapWith(Number),
+      around: sql<string>`substr(${emailMessages.bodyText}, greatest(1, strpos(${foldedSql(emailMessages.bodyText)}, ${foldDiacritics(word)}) - 50), 400)`,
+    })
+    .from(emailMessages)
+    .where(and(inArray(emailMessages.threadId, threadIds), isNull(emailMessages.deletedAt), foldedIlike(emailMessages.bodyText, word), messageVisibleTo(mailboxScope)))
+    .orderBy(emailMessages.threadId, desc(emailMessages.createdAt))
+  return rows.map((row) => [row.threadId, (row.at > 51 ? '…' : '') + row.around.replace(/\s+/g, ' ').trim().slice(0, 140)])
 }
 
 // Passed as a parameter: a backslash inside the sql`` template would be eaten by JS.
@@ -656,8 +704,9 @@ export async function suggestSearch(
   me: SessionUser,
   q: string,
 ): Promise<{ addresses: string[]; threads: Array<{ id: string; subject: string; fromAddress: string | null; lastMessageAt: Date }> }> {
-  const folded = foldDiacritics(q.toLowerCase())
-  const addresses = (await getRecentAddresses(me, 200)).filter((a) => foldDiacritics(a.toLowerCase()).includes(folded)).slice(0, 5)
+  const words = searchWords(q)
+  if (words.length === 0) return { addresses: [], threads: [] }
+  const addresses = (await getRecentAddresses(me, 200)).filter((a) => words.every((word) => foldDiacritics(a).includes(foldDiacritics(word)))).slice(0, 5)
 
   const threads = await db
     .select({
@@ -672,10 +721,7 @@ export async function suggestSearch(
       and(
         isNull(emailThreads.deletedAt),
         threadVisibleTo(await mailboxAddresses(me)),
-        or(
-          foldedIlike(emailThreads.subject, q),
-          sql`EXISTS (SELECT 1 FROM unnest(${emailThreads.participants}) p WHERE ${foldedIlike(sql`p`, q)})`,
-        ),
+        ...words.map((word) => foldedIlike(sql`${emailThreads.subject} || ' ' || array_to_string(${emailThreads.participants}, ' ')`, word)),
       ),
     )
     .orderBy(desc(emailThreads.lastMessageAt))
@@ -776,6 +822,10 @@ export async function getUnreadCounts(me: SessionUser): Promise<{ inbox: number;
 
 type EmailAttachmentRow = typeof emailAttachments.$inferSelect
 
+async function countMessages(threadId: string): Promise<number> {
+  return db.$count(emailMessages, and(eq(emailMessages.threadId, threadId), isNull(emailMessages.deletedAt)))
+}
+
 export async function getThreadWithMessages(
   me: SessionUser,
   id: string,
@@ -795,6 +845,9 @@ export async function getThreadWithMessages(
     .from(emailMessages)
     .where(and(eq(emailMessages.threadId, id), isNull(emailMessages.deletedAt), messageVisibleTo(mailboxScope)))
     .orderBy(desc(emailMessages.createdAt))
+
+  // The summary covers the whole thread, so it stays with those who can read all of it.
+  if (mailboxScope !== null && thread.aiSummary && messages.length < (await countMessages(id))) thread.aiSummary = null
 
   // Deschiderea firului marchează citit pentru omul ăsta și numai pentru el.
   await markThreadRead(me, id)

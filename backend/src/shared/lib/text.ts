@@ -10,10 +10,15 @@ export function foldDiacritics(text: string): string {
 const DIACRITICS = String.fromCodePoint(0x103, 0xe2, 0xee, 0x219, 0x15f, 0x21b, 0x163, 0x102, 0xc2, 0xce, 0x218, 0x15e, 0x21a, 0x162)
 const FOLDED = 'aaissttaaisstt'
 
+/** A column as `foldDiacritics` leaves a term, for comparing the two in SQL. */
+export function foldedSql(column: AnyColumn | SQL): SQL {
+  return sql`translate(lower(${column}), ${DIACRITICS}, ${FOLDED})`
+}
+
 /** `column` contains `term`, ignoring case and diacritics. `term` is raw user input. */
 export function foldedIlike(column: AnyColumn | SQL, term: string): SQL {
   const pattern = `%${foldDiacritics(term).replace(/[\\%_]/g, (c) => `\\${c}`)}%`
-  return sql`translate(lower(${column}), ${DIACRITICS}, ${FOLDED}) like ${pattern}`
+  return sql`${foldedSql(column)} like ${pattern}`
 }
 
 /**

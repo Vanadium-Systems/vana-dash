@@ -8,6 +8,7 @@ dated rather than versioned. What users see is also listed in the app, under Upd
 
 ### Added
 - **Email without an AI category is classified in the background** (`jobs/email-classify.ts`, every 10 minutes, one at a time, newest first), so older mail and mail received while the local model was off get one too. Labels are not changed. It stops after three unreachable answers in a row; any other failed thread waits a day.
+- **Summaries without asking**: the same job then summarizes threads that are not noise and have several messages or a long one, 20 per run, and again after a new message. The summary is hidden from a person who cannot read every message of the thread, and is no longer sent with the thread list.
 - **Filter by category** in Email (`GET /api/email/threads?category=lead|support|invoice|noise`).
 - In a client's timeline, calls open their page, and notes and tasks open their tab.
 
@@ -17,6 +18,9 @@ dated rather than versioned. What users see is also listed in the app, under Upd
 - The refresh button in Email has its own loading state; the 30-second poll no longer disables it.
 
 ### Fixed
+- **Typing in the email search dropped letters**: each key wrote the URL and rendered the whole app. The text now stays in the field and is applied after a 300 ms pause.
+- **Email search** matches parts of words, ignores diacritics, looks in sender and file names, wants every word, and shows the text around the match. A typo is forgiven only for a word found nowhere.
+- Several URL filters changed at once kept only the last change, so "Reset filters" did nothing (`use-url-state.ts`).
 - Missing source maps answer 404 instead of `index.html`.
 - An unhandled `AbortError` when navigating again during a page transition, and the "ResizeObserver loop" error from tables.
 - On touch screens a tap in the menu is painted before the new page renders.

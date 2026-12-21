@@ -12,7 +12,7 @@ import { db } from '../../shared/db/client.js'
 import { emailAttachments, emailLabels, emailMessages, emailThreadReads, emailThreads, roles, users } from '../../shared/db/schema/index.js'
 import { effectiveFeatures, type SessionUser } from '../../shared/lib/session.js'
 import { buildMessageAttachmentsZip } from './attachments-zip.js'
-import { getUnreadCounts, listThreads, suggestSearch } from './inbound-service.js'
+import { getThreadWithMessages, getUnreadCounts, listThreads, suggestSearch } from './inbound-service.js'
 import { markThreadRead } from './mailboxes.js'
 
 // readDocument is only replaced inside the zip tests, to avoid writing 100 MB to disk.
@@ -200,6 +200,33 @@ describe('listThreads: AI category', () => {
   })
 })
 
+describe('listThreads: search', () => {
+  const search = async (q: string) => (await listThreads(everything, { q, limit: 200 })).filter((t) => threadIds.includes(t.id))
+
+  it('finds part of a word, without diacritics, in the text and in file names, and shows the match', async () => {
+    const { thread } = await makeThread({
+      from: `anna.${RUN}@example.com`,
+      subject: `Acme ${RUN}`,
+      bodyText: `${'Intro text. '.repeat(30)}Te aștept la ședința${RUN} de luni`,
+      attachments: [{ filename: `Oferta-${RUN}-final.pdf` }],
+    })
+    for (const q of [`sedinta${RUN}`, `edinta${RUN.slice(0, 6)}`, `oferta-${RUN}`, `luni anna.${RUN}`]) {
+      expect((await search(q)).map((t) => t.id), q).toEqual([thread.id])
+    }
+    expect((await search(`sedinta${RUN}`))[0]!.snippet).toContain(`ședința${RUN}`)
+    expect(await search(`sedinta${RUN} inexistent${RUN}`)).toEqual([])
+  })
+
+  it('forgives a typo only when the word is found nowhere', async () => {
+    const { thread: contact } = await makeThread({ from: 'contact@example.com', subject: 'Acme hello' })
+    const { thread: contract } = await makeThread({ from: 'buyer@example.com', subject: 'Acme contract' })
+    const ids = (await search('contract')).map((t) => t.id)
+    expect(ids).toContain(contract.id)
+    expect(ids).not.toContain(contact.id)
+    expect((await search('conntract')).map((t) => t.id)).toContain(contract.id)
+  })
+})
+
 describe('suggestSearch', () => {
   it('never returns a thread or an address from a mailbox the person cannot see', async () => {
     // A token only these two threads carry, so the 5-row limit cannot push them out.
@@ -222,6 +249,18 @@ describe('suggestSearch', () => {
 
     // A person with no mailbox sees nothing.
     expect((await suggestSearch(personWith([]), token)).threads).toEqual([])
+  })
+})
+
+describe('getThreadWithMessages: AI summary', () => {
+  it('is hidden from a person who cannot read every message it covers', async () => {
+    const { thread } = await makeThread({ from: 'buyer@example.com', to: 'contact@vanadium.systems' })
+    await db.update(emailThreads).set({ aiSummary: 'Acme summary' }).where(eq(emailThreads.id, thread.id))
+    expect((await getThreadWithMessages(personWith(['contact']), thread.id))!.thread.aiSummary).toBe('Acme summary')
+
+    await db.insert(emailMessages).values({ threadId: thread.id, direction: 'in', fromAddress: 'buyer@example.com', toAddress: 'stefan@vanadium.systems', subject: 'Acme', bodyText: 'Private' })
+    expect((await getThreadWithMessages(personWith(['contact']), thread.id))!.thread.aiSummary).toBeNull()
+    expect((await getThreadWithMessages(everything, thread.id))!.thread.aiSummary).toBe('Acme summary')
   })
 })
 

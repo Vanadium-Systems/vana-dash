@@ -1,4 +1,4 @@
-import { and, desc, eq, isNull, sql } from 'drizzle-orm'
+import { and, desc, eq, inArray, isNull, sql } from 'drizzle-orm'
 import type { FastifyBaseLogger } from 'fastify'
 import { z } from 'zod'
 import { config } from '../../shared/config.js'
@@ -243,37 +243,87 @@ export async function classifyPendingThreads(): Promise<number> {
     )
     .orderBy(desc(emailThreads.lastMessageAt))
 
-  let done = 0
-  let offline: string[] = []
-  for (const { id } of pending) {
-    if ((retryAfter.get(id) ?? 0) > Date.now()) continue
+  return runOneByOne('classify', pending, async (id) => {
     const [message] = await db
       .select({ id: emailMessages.id, from: emailMessages.fromAddress, subject: emailMessages.subject, bodyText: emailMessages.bodyText })
       .from(emailMessages)
       .where(and(eq(emailMessages.threadId, id), eq(emailMessages.direction, 'in'), isNull(emailMessages.deletedAt)))
       .orderBy(desc(emailMessages.createdAt))
       .limit(1)
-    if (!message) continue
+    if (!message) return
+    const result = await classifyEmailLocal({ from: message.from, subject: message.subject, bodyText: message.bodyText ?? '' })
+    // Still without a category: a message received meanwhile was classified on its own.
+    await db
+      .update(emailThreads)
+      .set({
+        aiCategory: result.category,
+        aiPriority: result.priority,
+        aiConfidence: result.confidence.toFixed(2),
+        aiNeedsReply: result.needsReply,
+        aiClassifiedMessageId: message.id,
+        aiUpdatedAt: new Date(),
+      })
+      .where(and(eq(emailThreads.id, id), isNull(emailThreads.aiCategory)))
+  })
+}
+
+// Under this a single message is as quick to read as its summary.
+const MIN_SUMMARY_BODY_CHARS = 600
+// A summary takes up to a minute on a CPU; a small batch lets new mail go first on the next tick.
+const SUMMARIES_PER_RUN = 20
+
+/**
+ * Summaries for threads worth one: not noise, and either several messages or a long one. Written
+ * again when a message is added. Runs after the categories, which decide what is noise.
+ */
+export async function summarizePendingThreads(): Promise<number> {
+  if (!isEmailAiConfigured()) return 0
+  const pending = await db
+    .select({ id: emailThreads.id })
+    .from(emailThreads)
+    .where(
+      and(
+        isNull(emailThreads.deletedAt),
+        inArray(emailThreads.aiCategory, ['lead', 'support', 'invoice']),
+        sql`EXISTS (SELECT 1 FROM email_messages m WHERE m.thread_id = ${emailThreads.id} AND m.direction = 'in'
+          AND m.folder NOT IN ('trash', 'spam') AND m.deleted_at IS NULL)`,
+        sql`(SELECT count(*) > 1 OR max(length(m.body_text)) > ${MIN_SUMMARY_BODY_CHARS} FROM email_messages m
+          WHERE m.thread_id = ${emailThreads.id} AND m.deleted_at IS NULL)`,
+        sql`${emailThreads.aiSummaryLastMessageId} IS DISTINCT FROM (SELECT m.id FROM email_messages m
+          WHERE m.thread_id = ${emailThreads.id} AND m.deleted_at IS NULL ORDER BY m.created_at DESC LIMIT 1)`,
+      ),
+    )
+    .orderBy(desc(emailThreads.lastMessageAt))
+    // Room for the ones that wait a day, or they would fill the batch.
+    .limit(SUMMARIES_PER_RUN + retryAfter.size)
+
+  return runOneByOne('summary', pending, async (id) => {
+    const newest = await db
+      .select()
+      .from(emailMessages)
+      .where(and(eq(emailMessages.threadId, id), isNull(emailMessages.deletedAt)))
+      .orderBy(desc(emailMessages.createdAt))
+      .limit(MAX_SUMMARY_MESSAGES)
+    if (newest.length === 0) return
+    await storeSummary(id, newest)
+  })
+}
+
+/** Runs a model call per thread. A failed thread waits a day; a model that is off ends the run. */
+async function runOneByOne(kind: 'classify' | 'summary', threads: Array<{ id: string }>, call: (id: string) => Promise<void>): Promise<number> {
+  let done = 0
+  let offline: string[] = []
+  for (const { id } of threads) {
+    const key = `${kind}:${id}`
+    if ((retryAfter.get(key) ?? 0) > Date.now()) continue
     try {
-      const result = await classifyEmailLocal({ from: message.from, subject: message.subject, bodyText: message.bodyText ?? '' })
-      // Still without a category: a message received meanwhile was classified on its own.
-      await db
-        .update(emailThreads)
-        .set({
-          aiCategory: result.category,
-          aiPriority: result.priority,
-          aiConfidence: result.confidence.toFixed(2),
-          aiNeedsReply: result.needsReply,
-          aiClassifiedMessageId: message.id,
-          aiUpdatedAt: new Date(),
-        })
-        .where(and(eq(emailThreads.id, id), isNull(emailThreads.aiCategory)))
+      await call(id)
       done += 1
       offline = []
     } catch (err) {
-      retryAfter.set(id, Date.now() + RETRY_AFTER_MS)
+      retryAfter.set(key, Date.now() + RETRY_AFTER_MS)
       if (!(err instanceof EmailAiOfflineError)) continue
-      offline.push(id)
+      offline.push(key)
       if (offline.length < MAX_OFFLINE_IN_A_ROW) continue
       // The model is off, not these emails at fault: the next run starts with them again.
       for (const failed of offline) retryAfter.delete(failed)
@@ -281,6 +331,24 @@ export async function classifyPendingThreads(): Promise<number> {
     }
   }
   return done
+}
+
+/** `newestFirst` is the order the thread is read in; the model gets it oldest first. */
+async function storeSummary(threadId: string, newestFirst: Array<typeof emailMessages.$inferSelect>): Promise<{ summary: string; updatedAt: Date }> {
+  const summary = await summarizeMessagesLocal(
+    [...newestFirst].reverse().map((m) => ({
+      from: m.fromAddress,
+      direction: m.direction,
+      bodyText: m.bodyText ?? '',
+      createdAt: (m.receivedAt ?? m.createdAt).toISOString(),
+    })),
+  )
+  const updatedAt = new Date()
+  await db
+    .update(emailThreads)
+    .set({ aiSummary: summary, aiSummaryLastMessageId: newestFirst[0]?.id ?? null, aiUpdatedAt: updatedAt })
+    .where(eq(emailThreads.id, threadId))
+  return { summary, updatedAt }
 }
 
 export async function summarizeThreadForUser(
@@ -299,25 +367,7 @@ export async function summarizeThreadForUser(
     }
   }
 
-  // getThreadWithMessages returns newest first; reverse for chronological summary input.
-  const chronological = [...detail.messages].reverse().map((m) => ({
-    from: m.fromAddress,
-    direction: m.direction,
-    bodyText: m.bodyText ?? '',
-    createdAt: (m.receivedAt ?? m.createdAt).toISOString(),
-  }))
-
-  const summary = await summarizeMessagesLocal(chronological)
-  const updatedAt = new Date()
-  await db
-    .update(emailThreads)
-    .set({
-      aiSummary: summary,
-      aiSummaryLastMessageId: latestMessageId,
-      aiUpdatedAt: updatedAt,
-    })
-    .where(eq(emailThreads.id, threadId))
-
+  const { summary, updatedAt } = await storeSummary(threadId, detail.messages)
   return { summary, cached: false, updatedAt }
 }
 

@@ -270,6 +270,10 @@ const SOURCES: GuideSource[] = [
         en: 'The local AI gives each received email a category: Lead, Support, Invoice or Noise. Under “Filters” pick the category you want to see. It can be wrong, so look through Noise now and then.',
       },
       {
+        ro: 'O conversație lungă sau cu mai multe mesaje are sus un rezumat scris de AI-ul local, refăcut când vine un mesaj nou. La restul apeși „Rezumă”. Pentru sume și termene, uită-te în mesaj.',
+        en: 'A long conversation, or one with several messages, has a summary by the local AI at the top, written again when a message arrives. For the others press “Summarize”. For amounts and deadlines, check the message.',
+      },
+      {
         ro: 'Tab-ul din browser arată câte emailuri și mesaje necitite ai. Nu intră la număr emailurile marcate de AI ca zgomot, cele amânate și cele cu o etichetă fără notificări.',
         en: 'The browser tab shows how many unread emails and messages you have. Emails the AI marked as noise, snoozed ones and those under a label with notifications off are not counted.',
       },

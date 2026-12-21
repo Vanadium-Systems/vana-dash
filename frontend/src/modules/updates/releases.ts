@@ -25,6 +25,24 @@ export interface Release {
 
 const SOURCES: ReleaseSource[] = [
   {
+    publishedAt: '2026-12-21T18:25:00+02:00',
+    title: { ro: 'Căutarea din Email nu mai pierde litere', en: 'Email search no longer drops letters' },
+    body: {
+      ro: 'Poți scrie în voie, căutarea pornește când te oprești. Găsește și bucăți de cuvânt, cu sau fără diacritice, în text, la expeditor și în numele atașamentelor. Mai multe cuvinte trebuie să apară toate în conversație, iar rândul arată locul unde s-a găsit. „Resetează filtrele” le șterge acum pe toate.',
+      en: 'Type freely, the search starts when you pause. It also finds parts of words, with or without diacritics, in the text, the sender and attachment names. With several words, all of them have to be in the conversation, and the row shows where the match is. “Reset filters” now clears all of them.',
+    },
+    features: ['email.view'],
+  },
+  {
+    publishedAt: '2026-12-21T18:14:00+02:00',
+    title: { ro: 'Rezumatele la emailuri se fac singure', en: 'Email summaries write themselves' },
+    body: {
+      ro: 'Conversațiile lungi sau cu mai multe mesaje primesc un rezumat de 2-3 propoziții, deasupra mesajelor, fără să mai apeși „Rezumă”. Se reface când vine un mesaj nou, în câteva minute. Emailurile scurte și cele marcate Zgomot nu primesc rezumat; pentru ele rămâne butonul.',
+      en: 'Long conversations and those with several messages get a 2-3 sentence summary above the messages, without pressing “Summarize”. It is written again within minutes of a new message. Short emails and those marked Noise get none; the button is still there for them.',
+    },
+    features: ['email.view'],
+  },
+  {
     publishedAt: '2026-12-21T17:41:00+02:00',
     title: { ro: 'Emailurile vechi primesc și ele o categorie', en: 'Older emails get a category too' },
     body: {

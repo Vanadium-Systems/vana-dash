@@ -10,7 +10,6 @@ import { BottomSheet } from '@/shared/components/ui/responsive-menu'
 import { Select } from '@/shared/components/ui/select'
 import { SelectionBar } from '@/shared/components/ui/selection-bar'
 import { ListSkeleton } from '@/shared/components/ui/skeleton'
-import { useDebounced } from '@/shared/hooks/use-debounced'
 import { useHotkeys } from '@/shared/hooks/use-hotkeys'
 import { useMe } from '@/shared/hooks/use-me'
 import { usePageRefresh } from '@/shared/hooks/use-pull-to-refresh'
@@ -144,7 +143,6 @@ export function MailboxView({ view }: { view: Extract<EmailView, { kind: 'mailbo
   const [focusIndex, setFocusIndex] = useState(-1)
   const [viewer, setViewer] = useState<{ name: string; url: string; mimeType: string; id: string } | null>(null)
   const searchRef = useRef<HTMLInputElement>(null)
-  const debouncedSearch = useDebounced(search, 300)
 
   const senderOptions = useQuery({
     queryKey: ['email', 'settings', 'sender-options'],
@@ -171,11 +169,12 @@ export function MailboxView({ view }: { view: Extract<EmailView, { kind: 'mailbo
       isFirstRender.current = false
       return
     }
-    setSelectedId(null)
+    // Only when one is open: it adds a history entry, one per search.
+    if (selectedId) setSelectedId(null)
     selection.clear()
     setPage(0)
     setFocusIndex(-1)
-  }, [view.folder, view.starred, view.snoozed, view.labelId, debouncedSearch, toAddress, pageSize, filtersKey])
+  }, [view.folder, view.starred, view.snoozed, view.labelId, search, toAddress, pageSize, filtersKey])
 
   const params = useMemo(() => {
     const p = new URLSearchParams(filterParams(filterState.filters))
@@ -183,13 +182,13 @@ export function MailboxView({ view }: { view: Extract<EmailView, { kind: 'mailbo
     if (view.starred) p.set('isStarred', 'true')
     if (view.snoozed) p.set('snoozed', 'true')
     if (view.labelId) p.set('labelId', view.labelId)
-    if (debouncedSearch) p.set('q', debouncedSearch)
+    if (search) p.set('q', search)
     if (toAddress) p.set('toAddress', toAddress)
     p.set('limit', String(pageSize))
     p.set('offset', String(page * pageSize))
     return p.toString()
     // filtersKey stands for filterState.filters, which is a new object on every render.
-  }, [view, debouncedSearch, toAddress, pageSize, page, filtersKey])
+  }, [view, search, toAddress, pageSize, page, filtersKey])
 
   const threads = useQuery({
     queryKey: ['email', 'threads', params],
@@ -402,7 +401,7 @@ export function MailboxView({ view }: { view: Extract<EmailView, { kind: 'mailbo
                 <ThreadRow
                   key={thread.id}
                   thread={thread}
-                  query={debouncedSearch}
+                  query={search}
                   opened={selectedId === thread.id}
                   selected={selection.selected.has(thread.id)}
                   focused={focusIndex === index}

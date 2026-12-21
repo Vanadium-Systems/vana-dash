@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { Mail, Search, X } from 'lucide-react'
-import { useId, useRef, useState, type KeyboardEvent } from 'react'
+import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react'
 import { Highlight } from '@/shared/components/Highlight'
 import { DropdownMenuItem } from '@/shared/components/ui/dropdown-menu'
 import { FilterMenuTrigger } from '@/shared/components/ui/filter-chip'
@@ -93,8 +93,8 @@ function Chip({ label, onRemove }: { label: string; onRemove: () => void }) {
 }
 
 export function MailSearch({
-  query,
-  onQuery,
+  query: applied,
+  onQuery: apply,
   state,
   onOpenThread,
   inputRef,
@@ -110,6 +110,26 @@ export function MailSearch({
   const listId = useId()
   const ownRef = useRef<HTMLInputElement>(null)
   const ref = inputRef ?? ownRef
+  // What is typed stays here and reaches the page after a pause: `apply` writes the URL, which
+  // renders the whole app and the list, and on every letter that held back the typing.
+  const [query, setQuery] = useState(applied)
+  const sent = useRef(applied)
+  const onQuery = (value: string) => {
+    sent.current = value
+    setQuery(value)
+    apply(value)
+  }
+  useEffect(() => {
+    if (query === sent.current) return
+    const timer = setTimeout(() => onQuery(query), 300)
+    return () => clearTimeout(timer)
+  })
+  // Changed from outside (reset, Back). Our own value coming back must not undo newer letters.
+  useEffect(() => {
+    if (applied === sent.current) return
+    sent.current = applied
+    setQuery(applied)
+  }, [applied])
   const term = useDebounced(query.trim(), 200)
 
   // E22: five addresses and five threads while typing; Enter keeps the search on the list.
@@ -146,7 +166,10 @@ export function MailSearch({
       if (showList && active >= 0) {
         e.preventDefault()
         pick(active)
-      } else setOpen(false)
+      } else {
+        onQuery(query)
+        setOpen(false)
+      }
     } else if (e.key === 'Escape') {
       if (showList) {
         e.stopPropagation()
@@ -172,7 +195,7 @@ export function MailSearch({
           className="bg-card pl-8 pr-3"
           value={query}
           onChange={(e) => {
-            onQuery(e.target.value)
+            setQuery(e.target.value)
             setOpen(true)
             setActive(-1)
           }}
