@@ -24,6 +24,7 @@ import { useEmailUnreadCounts } from '@/shared/hooks/use-email-unread-counts'
 import { useHotkeys } from '@/shared/hooks/use-hotkeys'
 import { useInstallPrompt } from '@/shared/hooks/use-install-prompt'
 import { useNotifications } from '@/shared/hooks/use-notifications'
+import { useTabBadge } from '@/shared/hooks/use-tab-badge'
 import { useTaskBadge } from '@/shared/hooks/use-task-badge'
 import { useNavLayout } from '@/shared/hooks/use-nav-layout'
 import { useOfflinePrefetch } from '@/shared/hooks/use-offline-prefetch'
@@ -221,11 +222,7 @@ export function AppLayout() {
   const taskBadge = useTaskBadge()
   const notifications = useNotifications()
   const unreadNotifications = notifications.data?.pages[0]?.unread ?? 0
-  // The title the page was loaded with is the app name; the unread count is a prefix on it.
-  const baseTitle = useRef(document.title)
-  useEffect(() => {
-    document.title = chatUnread > 0 ? `(${chatUnread}) ${baseTitle.current}` : baseTitle.current
-  }, [chatUnread])
+  useTabBadge()
   const { can } = useMe()
   const { canInstall, promptInstall } = useInstallPrompt()
   const online = useOnline()
@@ -354,7 +351,7 @@ export function AppLayout() {
       </div>
       <SidebarNav
         items={navItems.items}
-        unreadTotal={unreadCounts.data?.total}
+        unreadTotal={unreadCounts.data?.notify}
         chatUnread={chatUnread || undefined}
         activeAlerts={activeAlertsCount.data?.count}
         taskCount={taskBadge}
@@ -536,9 +533,9 @@ export function AppLayout() {
                       <Icon className="h-5 w-5" strokeWidth={isActive ? 2.2 : 1.8} />
                     </span>
                     <span className={cn(isActive && 'font-medium')}>{item.label}</span>
-                    {to === '/email' && unreadCounts.data?.total ? (
+                    {to === '/email' && unreadCounts.data?.notify ? (
                       <span className="absolute right-[22%] top-2 flex h-4 min-w-4 items-center justify-center rounded-full bg-destructive px-1 tnum text-xs font-semibold text-white">
-                        {unreadCounts.data.total > 99 ? '99+' : unreadCounts.data.total}
+                        {unreadCounts.data.notify > 99 ? '99+' : unreadCounts.data.notify}
                       </span>
                     ) : null}
                     {to === '/messages' && chatUnread ? (

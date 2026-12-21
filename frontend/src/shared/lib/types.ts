@@ -1034,6 +1034,8 @@ export interface EmailUnreadCounts {
   inbox: number
   spam: number
   total: number
+  /** Unread threads in the inbox without noise, snoozed mail and labels with notifications off. */
+  notify: number
 }
 
 export interface EmailLabel {

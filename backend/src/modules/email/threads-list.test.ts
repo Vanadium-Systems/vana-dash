@@ -9,10 +9,10 @@ import { eq, inArray } from 'drizzle-orm'
 import { unzipSync } from 'fflate'
 import { afterAll, afterEach, describe, expect, it, vi } from 'vitest'
 import { db } from '../../shared/db/client.js'
-import { emailAttachments, emailMessages, emailThreadReads, emailThreads, roles, users } from '../../shared/db/schema/index.js'
+import { emailAttachments, emailLabels, emailMessages, emailThreadReads, emailThreads, roles, users } from '../../shared/db/schema/index.js'
 import { effectiveFeatures, type SessionUser } from '../../shared/lib/session.js'
 import { buildMessageAttachmentsZip } from './attachments-zip.js'
-import { listThreads, suggestSearch } from './inbound-service.js'
+import { getUnreadCounts, listThreads, suggestSearch } from './inbound-service.js'
 import { markThreadRead } from './mailboxes.js'
 
 // readDocument is only replaced inside the zip tests, to avoid writing 100 MB to disk.
@@ -279,5 +279,49 @@ describe('listThreads: snooze', () => {
 
     await db.update(emailMessages).set({ snoozedUntil: new Date(Date.now() - 1000) }).where(eq(emailMessages.id, message.id))
     expect(await inInbox()).toBe(true)
+  })
+})
+
+describe('getUnreadCounts: what the badges count', () => {
+  it('leaves out noise, muted labels and snoozed mail, and counts a reply newer than the classified message', async () => {
+    const from = `sender-${RUN}@example.com`
+    const before = await getUnreadCounts(everything)
+    const added = async () => {
+      const now = await getUnreadCounts(everything)
+      return { inbox: now.inbox - before.inbox, notify: now.notify - before.notify }
+    }
+    const at = new Date(Date.now() - 60_000)
+    const plain = await makeThread({ from })
+    const noise = await makeThread({ from, lastMessageAt: at })
+    const muted = await makeThread({ from })
+    const snoozed = await makeThread({ from })
+    const [label] = await db.insert(emailLabels).values({ name: `Muted ${RUN}`, notificationsEnabled: false }).returning()
+    try {
+      await db.update(emailThreads).set({ aiCategory: 'noise', aiClassifiedMessageId: noise.message.id }).where(eq(emailThreads.id, noise.thread.id))
+      await db.update(emailMessages).set({ labelId: label!.id }).where(eq(emailMessages.id, muted.message.id))
+      await db.update(emailMessages).set({ snoozedUntil: new Date(Date.now() + 3_600_000) }).where(eq(emailMessages.id, snoozed.message.id))
+      expect(await added()).toEqual({ inbox: 4, notify: 1 })
+
+      await db.insert(emailMessages).values({
+        threadId: noise.thread.id,
+        direction: 'in',
+        fromAddress: from,
+        toAddress: noise.message.toAddress,
+        subject: noise.message.subject,
+        receivedAt: new Date(),
+      })
+      expect(await added()).toEqual({ inbox: 4, notify: 2 })
+
+      // Two more in the first thread are still one row in the list, and opening it reads only that one.
+      await db.insert(emailMessages).values(
+        [1, 2].map(() => ({ threadId: plain.thread.id, direction: 'in' as const, fromAddress: from, toAddress: plain.message.toAddress, subject: plain.message.subject, receivedAt: new Date() })),
+      )
+      expect(await added()).toEqual({ inbox: 4, notify: 2 })
+      await markThreadRead(everything, plain.thread.id)
+      expect(await added()).toEqual({ inbox: 3, notify: 1 })
+    } finally {
+      await db.update(emailMessages).set({ labelId: null }).where(eq(emailMessages.id, muted.message.id))
+      await db.delete(emailLabels).where(eq(emailLabels.id, label!.id))
+    }
   })
 })

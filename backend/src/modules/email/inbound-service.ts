@@ -728,11 +728,31 @@ export async function getRecentAddresses(me: SessionUser, limit = 20): Promise<s
  * NeCITITELE sunt ale omului: mesaje primite pe cutiile lui, după ultima lui citire. Un coleg
  * care citește un fir nu îl scade din badge-ul celuilalt.
  */
-export async function getUnreadCounts(me: SessionUser): Promise<{ inbox: number; spam: number; total: number }> {
+export async function getUnreadCounts(me: SessionUser): Promise<{ inbox: number; spam: number; total: number; notify: number }> {
   const mailboxScope = await mailboxAddresses(me)
   const visible = messageVisibleTo(mailboxScope)
   const rows = await db
-    .select({ folder: emailMessages.folder, count: sql<number>`count(*)::int` })
+    .select({
+      folder: emailMessages.folder,
+      // Threads, not messages: the list shows one row per thread, and opening it reads all of it.
+      count: sql<number>`count(DISTINCT ${emailMessages.threadId})::int`,
+      // What the badges count: not snoozed, not under a label with notifications off, not noise.
+      // The AI category is on the thread, so it only covers messages up to the one it classified:
+      // a newer reply counts until it is classified too.
+      // Columns are written out: drizzle drops the table name here, and inside a subquery they would
+      // resolve to its own tables.
+      notify: sql<number>`(count(DISTINCT email_messages.thread_id) FILTER (WHERE
+        (email_messages.snoozed_until IS NULL OR email_messages.snoozed_until <= now())
+        AND NOT EXISTS (
+          SELECT 1 FROM email_labels l
+          WHERE l.id = email_messages.label_id AND NOT l.notifications_enabled)
+        AND NOT EXISTS (
+          SELECT 1 FROM email_threads t
+          JOIN email_messages c ON c.id = t.ai_classified_message_id
+          WHERE t.id = email_messages.thread_id AND t.ai_category = 'noise'
+            AND email_messages.received_at <= COALESCE(c.received_at, c.created_at))
+      ))::int`,
+    })
     .from(emailMessages)
     .where(
       and(
@@ -747,9 +767,10 @@ export async function getUnreadCounts(me: SessionUser): Promise<{ inbox: number;
     )
     .groupBy(emailMessages.folder)
 
-  const inbox = rows.find((r) => r.folder === 'inbox')?.count ?? 0
+  const inboxRow = rows.find((r) => r.folder === 'inbox')
+  const inbox = inboxRow?.count ?? 0
   const spam = rows.find((r) => r.folder === 'spam')?.count ?? 0
-  return { inbox, spam, total: inbox + spam }
+  return { inbox, spam, total: inbox + spam, notify: inboxRow?.notify ?? 0 }
 }
 
 type EmailAttachmentRow = typeof emailAttachments.$inferSelect

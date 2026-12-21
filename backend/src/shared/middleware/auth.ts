@@ -171,7 +171,9 @@ export const authPlugin = fp(async (app) => {
 
     // „Ultima activitate" din pagina Echipă. Cel mult o scriere pe minut și om, ca un poll
     // la 15s să nu devină un UPDATE pe fiecare cerere.
-    if (!me.lastSeenAt || Date.now() - me.lastSeenAt.getTime() > LAST_SEEN_MIN_INTERVAL_MS) {
+    // A hidden tab that only refreshes its unread count is not activity.
+    const background = req.headers['x-background'] === '1'
+    if (!background && (!me.lastSeenAt || Date.now() - me.lastSeenAt.getTime() > LAST_SEEN_MIN_INTERVAL_MS)) {
       const userId = me.id
       // The person's own company, also when the platform admin is looking at another one.
       await runAsTenant(me.tenant?.id ?? getOwnerTenantId(), () => db.update(users).set({ lastSeenAt: new Date() }).where(eq(users.id, userId)))

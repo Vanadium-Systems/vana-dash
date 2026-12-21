@@ -181,7 +181,7 @@ export function EmailSidebar({
       ) : null}
 
       <nav className="space-y-0.5">
-        {item({ kind: 'mailbox', folder: 'inbox' }, <Inbox className="h-4 w-4" />, t('email:folders.inbox'), unreadCounts.data?.inbox)}
+        {item({ kind: 'mailbox', folder: 'inbox' }, <Inbox className="h-4 w-4" />, t('email:folders.inbox'), unreadCounts.data?.notify)}
         {item({ kind: 'mailbox', starred: true }, <Star className="h-4 w-4" />, t('email:folders.starred'))}
         {item({ kind: 'mailbox', snoozed: true }, <Clock className="h-4 w-4" />, t('email:folders.snoozed'))}
         {item({ kind: 'drafts' }, <FileEdit className="h-4 w-4" />, t('email:folders.drafts'))}

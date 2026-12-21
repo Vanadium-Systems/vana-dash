@@ -266,6 +266,10 @@ const SOURCES: GuideSource[] = [
         en: 'Each message is on one line, with a preview of the text; unread ones are bold. Open one from the list; it is marked as read only for you. On hover, the actions (archive, delete, read / unread, snooze) replace the date.',
       },
       {
+        ro: 'Tab-ul din browser arată câte emailuri și mesaje necitite ai. Nu intră la număr emailurile marcate de AI ca zgomot, cele amânate și cele cu o etichetă fără notificări.',
+        en: 'The browser tab shows how many unread emails and messages you have. Emails the AI marked as noise, snoozed ones and those under a label with notifications off are not counted.',
+      },
+      {
         ro: 'Într-un fir, mesajele vechi sunt restrânse sub „N mesaje mai vechi”; apasă ca să le vezi. ‹ › din antet te mută la emailul dinainte sau de după, fără să revii în listă.',
         en: 'In a thread, older messages are collapsed under “N older messages”; press to see them. ‹ › in the header move you to the previous or next email without going back to the list.',
       },

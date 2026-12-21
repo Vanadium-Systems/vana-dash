@@ -147,6 +147,8 @@ async function requestEnvelope<T>(path: string, init?: RequestInit, retry: Retry
     headers: {
       // Before login the server has no profile to read the language from.
       'X-Locale': getLocale(),
+      // A hidden tab refreshing its unread count must not move the person's "last seen".
+      ...(typeof document !== 'undefined' && document.visibilityState === 'hidden' ? { 'X-Background': '1' } : {}),
       ...(tenantOverride ? { 'X-Tenant-Id': tenantOverride.id } : {}),
       ...(init?.body && !isFormData ? { 'Content-Type': 'application/json' } : {}),
     },

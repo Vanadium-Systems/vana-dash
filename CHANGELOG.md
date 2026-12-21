@@ -4,6 +4,15 @@ Notable changes, newest first. The app is deployed continuously from `main`, so 
 dated rather than versioned. What users see is also listed in the app, under Updates
 (`frontend/src/modules/updates/releases.ts`).
 
+## 2026-12-21: Unread count on the browser tab
+
+### Added
+- **The browser tab counts unread messages and emails**, in the title and as a badge on the icon (`use-tab-badge.ts`). `GET /api/email/unread-counts` returns `notify`: unread inbox mail without AI noise, snoozed mail and labels with notifications off. Muted conversations are left out too.
+
+### Fixed
+- The count in the title froze while the tab was hidden, because the chat stream closes and the email poll pauses there. A hidden tab now refreshes both once a minute, with an `X-Background` header so it does not move the person's last activity.
+- **Email badges counted messages while the list shows threads**, so opening one row could take several off. They now count threads. The badge in the menu and the one on Inbox use `notify` too, so labels with notifications off, noise and spam no longer light them.
+
 ## 2026-12-18: The light of the hour
 
 ### Added

@@ -25,6 +25,15 @@ export interface Release {
 
 const SOURCES: ReleaseSource[] = [
   {
+    publishedAt: '2026-12-21T17:14:00+02:00',
+    title: { ro: 'Necititele se văd pe tab-ul din browser', en: 'Unread count on the browser tab' },
+    body: {
+      ro: 'Tab-ul arată câte mesaje și emailuri necitite ai, în titlu și pe iconiță, și se actualizează cam o dată pe minut când lucrezi în alt tab. Nu se numără emailurile pe care AI-ul le-a marcat ca zgomot, cele amânate, cele cu o etichetă fără notificări și conversațiile cu notificările oprite. La fel numără acum și bulina de la Email din meniu, iar mai multe emailuri din aceeași conversație se numără o singură dată.',
+      en: 'The tab shows how many unread messages and emails you have, in the title and on the icon, and updates about once a minute while you work in another tab. Emails the AI marked as noise, snoozed ones, those under a label with notifications off and muted conversations are not counted. The Email badge in the menu now counts the same way, and several emails in one conversation count once.',
+    },
+    features: ['email.view', 'mesaje.view'],
+  },
+  {
     publishedAt: '2026-12-18T14:28:00+02:00',
     title: { ro: 'Lumina orei în toată aplicația', en: 'The light of the hour across the app' },
     body: {

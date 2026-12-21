@@ -43,7 +43,7 @@ async function renderApp(path: string) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   queryClient.setQueryData(ME_QUERY_KEY, session)
   queryClient.setQueryData(['chat', 'conversations'], [])
-  queryClient.setQueryData(['email', 'unread-counts'], { inbox: 0, spam: 0, total: 0 })
+  queryClient.setQueryData(['email', 'unread-counts'], { inbox: 0, spam: 0, total: 0, notify: 0 })
 
   container = document.createElement('div')
   document.body.appendChild(container)
