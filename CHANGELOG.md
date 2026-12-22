@@ -7,6 +7,7 @@ dated rather than versioned. What users see is also listed in the app, under Upd
 ## 2026-12-22: more email categories
 
 ### Changed
+- **Inbox tabs**: Primary, Offers, Alerts and Noise, each with its unread count; the menu badge counts Primary only.
 - **Email summaries**: one sentence for automated messages, with no invented "who needs to reply"; technical terms and names stay untranslated.
 - **Email AI categories**: `offer` (someone sells to us), `accounting`, `alert` (our own monitoring) and `jobs` join `lead`, `support`, `invoice` and `noise`. `lead` now means only someone who wants to buy from us. The prompt defines each category.
 - **Inbox tabs**: Primary, Offers, Alerts and Noise on the Inbox folder only (`tab` param on `/api/email/threads`). Primary shows everything except `noise`, `alert` and `offer` (unclassified included); the unread badge counts the same set.
