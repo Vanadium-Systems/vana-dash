@@ -11,6 +11,7 @@ import { Select } from '@/shared/components/ui/select'
 import { SelectionBar } from '@/shared/components/ui/selection-bar'
 import { Tabs, TabsList, TabsTrigger } from '@/shared/components/ui/tabs'
 import { ListSkeleton } from '@/shared/components/ui/skeleton'
+import { useEmailUnreadCounts } from '@/shared/hooks/use-email-unread-counts'
 import { useHotkeys } from '@/shared/hooks/use-hotkeys'
 import { useMe } from '@/shared/hooks/use-me'
 import { usePageRefresh } from '@/shared/hooks/use-pull-to-refresh'
@@ -18,7 +19,7 @@ import { useSelection } from '@/shared/hooks/use-selection'
 import { useUrlState } from '@/shared/hooks/use-url-state'
 import { api } from '@/shared/lib/api'
 import { t } from '@/shared/lib/i18n'
-import { formatDateTime } from '@/shared/lib/format'
+import { formatDateTime, formatNumber } from '@/shared/lib/format'
 import { undoToast } from '@/shared/lib/undo-toast'
 import type { EmailSenderOptions, EmailThread } from '@/shared/lib/types'
 import { cn } from '@/shared/lib/utils'
@@ -121,6 +122,7 @@ const INBOX_TABS = ['primary', 'offers', 'alerts', 'noise'] as const
 
 export function MailboxView({ view }: { view: Extract<EmailView, { kind: 'mailbox' }> }) {
   const queryClient = useQueryClient()
+  const tabCounts = useEmailUnreadCounts().data?.tabs
   const { session, can } = useMe()
   const phone = usePhoneLayout()
   // The open thread lives in the URL (?thread=<id>): reload, Back and links land on it.
@@ -393,6 +395,9 @@ export function MailboxView({ view }: { view: Extract<EmailView, { kind: 'mailbo
               {INBOX_TABS.map((key) => (
                 <TabsTrigger key={key} value={key}>
                   {t(`email:tabs.${key}`)}
+                  {tabCounts?.[key] ? (
+                    <span className="ml-1.5 tabular-nums text-xs text-muted-foreground">{formatNumber(tabCounts[key])}</span>
+                  ) : null}
                 </TabsTrigger>
               ))}
             </TabsList>

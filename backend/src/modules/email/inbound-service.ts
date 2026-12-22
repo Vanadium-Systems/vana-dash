@@ -779,7 +779,13 @@ export async function getRecentAddresses(me: SessionUser, limit = 20): Promise<s
  * NeCITITELE sunt ale omului: mesaje primite pe cutiile lui, după ultima lui citire. Un coleg
  * care citește un fir nu îl scade din badge-ul celuilalt.
  */
-export async function getUnreadCounts(me: SessionUser): Promise<{ inbox: number; spam: number; total: number; notify: number }> {
+export async function getUnreadCounts(me: SessionUser): Promise<{
+  inbox: number
+  spam: number
+  total: number
+  notify: number
+  tabs: { primary: number; offers: number; alerts: number; noise: number }
+}> {
   const mailboxScope = await mailboxAddresses(me)
   const visible = messageVisibleTo(mailboxScope)
   const rows = await db
@@ -819,10 +825,41 @@ export async function getUnreadCounts(me: SessionUser): Promise<{ inbox: number;
     )
     .groupBy(emailMessages.folder)
 
+  // Unread inbox threads per tab, by the thread's current category (a thread without one is Primary).
+  // Snoozed mail is out of the inbox until it wakes, so it is out of the tab counts too.
+  const tabRows = await db
+    .select({
+      category: emailThreads.aiCategory,
+      count: sql<number>`count(DISTINCT ${emailMessages.threadId})::int`,
+    })
+    .from(emailMessages)
+    .innerJoin(emailThreads, eq(emailThreads.id, emailMessages.threadId))
+    .where(
+      and(
+        eq(emailMessages.folder, 'inbox'),
+        eq(emailMessages.direction, 'in'),
+        isNull(emailMessages.deletedAt),
+        visible,
+        sql`(${emailMessages.snoozedUntil} IS NULL OR ${emailMessages.snoozedUntil} <= now())`,
+        sql`${emailMessages.receivedAt} > COALESCE(
+              (SELECT r.last_read_at FROM email_thread_reads r
+                WHERE r.thread_id = ${emailMessages.threadId} AND r.user_id = ${me.id} AND r.deleted_at IS NULL),
+              '-infinity'::timestamptz)`,
+      ),
+    )
+    .groupBy(emailThreads.aiCategory)
+  const tabs = { primary: 0, offers: 0, alerts: 0, noise: 0 }
+  for (const row of tabRows) {
+    if (row.category === 'offer') tabs.offers += row.count
+    else if (row.category === 'alert') tabs.alerts += row.count
+    else if (row.category === 'noise') tabs.noise += row.count
+    else tabs.primary += row.count
+  }
+
   const inboxRow = rows.find((r) => r.folder === 'inbox')
   const inbox = inboxRow?.count ?? 0
   const spam = rows.find((r) => r.folder === 'spam')?.count ?? 0
-  return { inbox, spam, total: inbox + spam, notify: inboxRow?.notify ?? 0 }
+  return { inbox, spam, total: inbox + spam, notify: inboxRow?.notify ?? 0, tabs }
 }
 
 type EmailAttachmentRow = typeof emailAttachments.$inferSelect

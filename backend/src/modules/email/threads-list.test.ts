@@ -351,6 +351,36 @@ describe('listThreads: snooze', () => {
   })
 })
 
+describe('getUnreadCounts: per-tab counts', () => {
+  it('counts unread inbox threads under the tab of their category, leaving snoozed ones out', async () => {
+    const from = `tabs-${RUN}@example.com`
+    const before = (await getUnreadCounts(everything)).tabs
+    const diff = async () => {
+      const now = (await getUnreadCounts(everything)).tabs
+      return {
+        primary: now.primary - before.primary,
+        offers: now.offers - before.offers,
+        alerts: now.alerts - before.alerts,
+        noise: now.noise - before.noise,
+      }
+    }
+    const plain = await makeThread({ from })
+    const offer = await makeThread({ from })
+    const alert = await makeThread({ from })
+    const noise = await makeThread({ from })
+    const snoozedOffer = await makeThread({ from })
+    for (const [row, aiCategory] of [[offer, 'offer'], [alert, 'alert'], [noise, 'noise'], [snoozedOffer, 'offer']] as const) {
+      await db.update(emailThreads).set({ aiCategory }).where(eq(emailThreads.id, row.thread.id))
+    }
+    await db.update(emailMessages).set({ snoozedUntil: new Date(Date.now() + 3_600_000) }).where(eq(emailMessages.id, snoozedOffer.message.id))
+    expect(await diff()).toEqual({ primary: 1, offers: 1, alerts: 1, noise: 1 })
+
+    await markThreadRead(everything, offer.thread.id)
+    await markThreadRead(everything, plain.thread.id)
+    expect(await diff()).toEqual({ primary: 0, offers: 0, alerts: 1, noise: 1 })
+  })
+})
+
 describe('getUnreadCounts: what the badges count', () => {
   it('leaves out noise, alerts, offers, muted labels and snoozed mail, and counts a reply newer than the classified message', async () => {
     const from = `sender-${RUN}@example.com`
