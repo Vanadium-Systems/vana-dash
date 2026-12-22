@@ -268,6 +268,10 @@ export function ThreadRow({
               thread.aiCategory === 'lead' && 'border-blue-500/30 bg-blue-500/15 text-blue-600 dark:text-blue-400',
               thread.aiCategory === 'support' && 'border-amber-500/30 bg-amber-500/15 text-amber-700 dark:text-amber-400',
               thread.aiCategory === 'invoice' && 'border-emerald-500/30 bg-emerald-500/15 text-emerald-700 dark:text-emerald-400',
+              thread.aiCategory === 'offer' && 'border-orange-500/30 bg-orange-500/15 text-orange-700 dark:text-orange-400',
+              thread.aiCategory === 'accounting' && 'border-teal-500/30 bg-teal-500/15 text-teal-700 dark:text-teal-400',
+              thread.aiCategory === 'alert' && 'border-rose-500/30 bg-rose-500/15 text-rose-700 dark:text-rose-400',
+              thread.aiCategory === 'jobs' && 'border-sky-500/30 bg-sky-500/15 text-sky-700 dark:text-sky-400',
               thread.aiCategory === 'noise' && 'border-border bg-muted text-muted-foreground',
             )}
           >

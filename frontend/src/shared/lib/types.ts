@@ -986,7 +986,7 @@ export interface EmailThread {
   attachments: Array<{ id: string; filename: string; contentType: string | null }>
   /** Head of the latest message's text, whitespace collapsed (≤140 characters). */
   snippet: string
-  aiCategory?: 'lead' | 'support' | 'invoice' | 'noise' | null
+  aiCategory?: 'lead' | 'offer' | 'support' | 'invoice' | 'accounting' | 'alert' | 'jobs' | 'noise' | null
   aiPriority?: 'low' | 'normal' | 'high' | null
   aiNeedsReply?: boolean | null
   aiSummary?: string | null

@@ -16,7 +16,7 @@ import { cn } from '@/shared/lib/utils'
 import { senderName } from './ThreadRow'
 
 const PERIODS = [7, 30, 90, 365] as const
-const CATEGORIES = ['lead', 'support', 'invoice', 'noise'] as const
+const CATEGORIES = ['lead', 'offer', 'support', 'invoice', 'accounting', 'alert', 'jobs', 'noise'] as const
 type MailCategory = (typeof CATEGORIES)[number]
 
 export interface MailFilters {

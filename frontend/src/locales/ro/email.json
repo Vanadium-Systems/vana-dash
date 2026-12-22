@@ -647,7 +647,11 @@
     "category": {
       "lead": "Lead",
       "support": "Suport",
+      "offer": "Ofertă",
       "invoice": "Factură",
+      "accounting": "Contabilitate",
+      "alert": "Alertă",
+      "jobs": "Candidați",
       "noise": "Zgomot"
     }
   }

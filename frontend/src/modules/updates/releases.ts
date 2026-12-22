@@ -25,6 +25,15 @@ export interface Release {
 
 const SOURCES: ReleaseSource[] = [
   {
+    publishedAt: '2026-12-22T11:00:00+02:00',
+    title: { ro: 'Mai multe categorii în Email', en: 'More categories in Email' },
+    body: {
+      ro: 'AI-ul pune acum și categoriile Ofertă, Contabilitate, Alertă și Candidați. Lead înseamnă doar cineva care vrea să cumpere de la noi; ofertele primite și mesajele care ne vând ceva merg la Ofertă. Emailurile mai vechi se reclasifică pe rând, în fundal.',
+      en: 'The AI now also uses the Offer, Accounting, Alert and Jobs categories. Lead means only someone who wants to buy from us; quotes we receive and emails selling us something go to Offer. Older email is reclassified one by one in the background.',
+    },
+    features: ['email.view'],
+  },
+  {
     publishedAt: '2026-12-21T18:25:00+02:00',
     title: { ro: 'Căutarea din Email nu mai pierde litere', en: 'Email search no longer drops letters' },
     body: {

@@ -632,7 +632,11 @@
     "category": {
       "lead": "Lead",
       "support": "Support",
+      "offer": "Offer",
       "invoice": "Invoice",
+      "accounting": "Accounting",
+      "alert": "Alert",
+      "jobs": "Jobs",
       "noise": "Noise"
     }
   }

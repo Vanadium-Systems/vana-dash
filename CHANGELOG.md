@@ -4,6 +4,11 @@ Notable changes, newest first. The app is deployed continuously from `main`, so 
 dated rather than versioned. What users see is also listed in the app, under Updates
 (`frontend/src/modules/updates/releases.ts`).
 
+## 2026-12-22: more email categories
+
+### Changed
+- **Email AI categories**: `offer` (someone sells to us), `accounting`, `alert` (our own monitoring) and `jobs` join `lead`, `support`, `invoice` and `noise`. `lead` now means only someone who wants to buy from us. The prompt defines each category.
+
 ## 2026-12-21: AI categories for older email, steadier loading
 
 ### Added

@@ -28,8 +28,10 @@ export function cleanEmailBody(raw: string, maxChars: number): string {
     .slice(0, maxChars)
 }
 
+export const EMAIL_CATEGORIES = ['lead', 'offer', 'support', 'invoice', 'accounting', 'alert', 'jobs', 'noise'] as const
+
 export const EmailClassificationSchema = z.object({
-  category: z.enum(['lead', 'support', 'invoice', 'noise']),
+  category: z.enum(EMAIL_CATEGORIES),
   priority: z.enum(['low', 'normal', 'high']),
   confidence: z.number().min(0).max(1),
   needsReply: z.boolean(),
@@ -92,8 +94,16 @@ async function callLocalCompletion(body: Record<string, unknown>, timeoutMs: num
 
 const CLASSIFY_SYSTEM_PROMPT = [
   'You are an email classifier for a B2B company. Reply STRICTLY with a valid JSON object and no other text:',
-  '{"category":"lead|support|invoice|noise","priority":"low|normal|high","confidence":0.0..1.0,"needsReply":true|false}',
-  'Categories: lead (quote request, sales, partnership), support (technical issue, existing client question), invoice (legitimate invoice, payment, accounting), noise (spam, newsletter, promotions, automated notifications).',
+  '{"category":"lead|offer|support|invoice|accounting|alert|jobs|noise","priority":"low|normal|high","confidence":0.0..1.0,"needsReply":true|false}',
+  'Categories:',
+  '- lead: someone wants to BUY from us or start working with us (quote request, demo request, a prospect replying to our outreach, a new customer signup).',
+  '- offer: someone SELLS to us: a quote we asked a supplier for, or an unsolicited sales pitch, partnership pitch or "more clients for you" agency email.',
+  '- support: an existing customer or user of our products asks for help or reports a problem, or we ask a supplier\'s support for help.',
+  '- invoice: an actual invoice, receipt, payment confirmation, order confirmation or credit note.',
+  '- accounting: conversation with our accountant, tax authority (ANAF, SPV), trade register (ONRC), declarations, tax questions.',
+  '- alert: automated alerts from our own systems and monitoring (error trackers, uptime monitors, CI failures, health checks, "[vana-dash]" notifications).',
+  '- jobs: job applications and candidates, recruiting.',
+  '- noise: spam, newsletters, promotions, product updates, trial/onboarding emails, security/login notices, DMARC reports, social network notifications.',
   'Strict rule: spam, trolls, abusive/vulgar contact form messages, newsletters, and phishing/fake invoices from suspicious domains -> category:"noise", priority:"low", needsReply:false.',
 ].join('\n')
 
@@ -284,7 +294,7 @@ export async function summarizePendingThreads(): Promise<number> {
     .where(
       and(
         isNull(emailThreads.deletedAt),
-        inArray(emailThreads.aiCategory, ['lead', 'support', 'invoice']),
+        inArray(emailThreads.aiCategory, ['lead', 'offer', 'support', 'invoice', 'accounting', 'jobs']),
         sql`EXISTS (SELECT 1 FROM email_messages m WHERE m.thread_id = ${emailThreads.id} AND m.direction = 'in'
           AND m.folder NOT IN ('trash', 'spam') AND m.deleted_at IS NULL)`,
         sql`(SELECT count(*) > 1 OR max(length(m.body_text)) > ${MIN_SUMMARY_BODY_CHARS} FROM email_messages m
