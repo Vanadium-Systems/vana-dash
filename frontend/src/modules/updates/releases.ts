@@ -28,8 +28,8 @@ const SOURCES: ReleaseSource[] = [
     publishedAt: '2026-12-22T11:00:00+02:00',
     title: { ro: 'Mai multe categorii în Email', en: 'More categories in Email' },
     body: {
-      ro: 'AI-ul pune acum și categoriile Ofertă, Contabilitate, Alertă și Candidați. Lead înseamnă doar cineva care vrea să cumpere de la noi; ofertele primite și mesajele care ne vând ceva merg la Ofertă. Emailurile mai vechi se reclasifică pe rând, în fundal.',
-      en: 'The AI now also uses the Offer, Accounting, Alert and Jobs categories. Lead means only someone who wants to buy from us; quotes we receive and emails selling us something go to Offer. Older email is reclassified one by one in the background.',
+      ro: 'AI-ul pune acum și categoriile Ofertă, Contabilitate, Alertă și Candidați. Lead înseamnă doar cineva care vrea să cumpere de la noi; ofertele primite și mesajele care ne vând ceva merg la Ofertă. Emailurile mai vechi se reclasifică pe rând, în fundal. În Inbox ai acum filele Principale, Oferte, Alerte și Zgomot; Principale le ascunde pe celelalte trei.',
+      en: 'The AI now also uses the Offer, Accounting, Alert and Jobs categories. Lead means only someone who wants to buy from us; quotes we receive and emails selling us something go to Offer. Older email is reclassified one by one in the background. The Inbox now has the tabs Primary, Offers, Alerts and Noise; Primary hides the other three.',
     },
     features: ['email.view'],
   },

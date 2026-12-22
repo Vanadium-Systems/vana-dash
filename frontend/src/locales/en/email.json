@@ -508,6 +508,12 @@
     "future": "Pick a time in the future.",
     "done": "Snoozed until {{when}}"
   },
+  "tabs": {
+    "primary": "Primary",
+    "offers": "Offers",
+    "alerts": "Alerts",
+    "noise": "Noise"
+  },
   "filters": {
     "categoryChip": "Category: {{category}}",
     "attachment": "Has attachment",

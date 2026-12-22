@@ -9,6 +9,7 @@ import { EmptyState } from '@/shared/components/ui/empty-state'
 import { BottomSheet } from '@/shared/components/ui/responsive-menu'
 import { Select } from '@/shared/components/ui/select'
 import { SelectionBar } from '@/shared/components/ui/selection-bar'
+import { Tabs, TabsList, TabsTrigger } from '@/shared/components/ui/tabs'
 import { ListSkeleton } from '@/shared/components/ui/skeleton'
 import { useHotkeys } from '@/shared/hooks/use-hotkeys'
 import { useMe } from '@/shared/hooks/use-me'
@@ -116,6 +117,8 @@ function ReceivedOnPhone({ addresses, value, onChange }: { addresses: { key: str
   )
 }
 
+const INBOX_TABS = ['primary', 'offers', 'alerts', 'noise'] as const
+
 export function MailboxView({ view }: { view: Extract<EmailView, { kind: 'mailbox' }> }) {
   const queryClient = useQueryClient()
   const { session, can } = useMe()
@@ -136,6 +139,10 @@ export function MailboxView({ view }: { view: Extract<EmailView, { kind: 'mailbo
   )
   const [search, setSearch] = useUrlState('q')
   const filterState = useMailFilters()
+  const [tabParam, setTab] = useUrlState('tab', 'primary')
+  // Tabs sort only the plain Inbox; a label, Starred, Snoozed or another folder shows everything.
+  const showTabs = view.folder === 'inbox' && !view.starred && !view.snoozed && !view.labelId
+  const tab = INBOX_TABS.find((key) => key === tabParam) ?? 'primary'
   const [toAddress, setToAddress] = useState('')
   // A mailbox reads from the top; a rows-per-page choice next to the arrows was noise (audit, finding 12).
   const pageSize = 50
@@ -174,7 +181,7 @@ export function MailboxView({ view }: { view: Extract<EmailView, { kind: 'mailbo
     selection.clear()
     setPage(0)
     setFocusIndex(-1)
-  }, [view.folder, view.starred, view.snoozed, view.labelId, search, toAddress, pageSize, filtersKey])
+  }, [view.folder, view.starred, view.snoozed, view.labelId, search, toAddress, pageSize, filtersKey, tab])
 
   const params = useMemo(() => {
     const p = new URLSearchParams(filterParams(filterState.filters))
@@ -182,13 +189,15 @@ export function MailboxView({ view }: { view: Extract<EmailView, { kind: 'mailbo
     if (view.starred) p.set('isStarred', 'true')
     if (view.snoozed) p.set('snoozed', 'true')
     if (view.labelId) p.set('labelId', view.labelId)
+    // A search or a category filter looks across all tabs, as in Gmail.
+    if (showTabs && !search && !filterState.filters.category) p.set('tab', tab)
     if (search) p.set('q', search)
     if (toAddress) p.set('toAddress', toAddress)
     p.set('limit', String(pageSize))
     p.set('offset', String(page * pageSize))
     return p.toString()
     // filtersKey stands for filterState.filters, which is a new object on every render.
-  }, [view, search, toAddress, pageSize, page, filtersKey])
+  }, [view, search, toAddress, pageSize, page, filtersKey, showTabs, tab])
 
   const threads = useQuery({
     queryKey: ['email', 'threads', params],
@@ -377,6 +386,18 @@ export function MailboxView({ view }: { view: Extract<EmailView, { kind: 'mailbo
             </Button>
           </div>
         )}
+
+        {showTabs ? (
+          <Tabs value={tab} onValueChange={setTab}>
+            <TabsList variant="segmented">
+              {INBOX_TABS.map((key) => (
+                <TabsTrigger key={key} value={key}>
+                  {t(`email:tabs.${key}`)}
+                </TabsTrigger>
+              ))}
+            </TabsList>
+          </Tabs>
+        ) : null}
 
         <div className="border-y">
           {threads.isPending ? (

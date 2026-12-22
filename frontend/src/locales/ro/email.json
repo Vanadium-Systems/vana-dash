@@ -522,6 +522,12 @@
     "future": "Alege un moment din viitor.",
     "done": "Amânat până {{when}}"
   },
+  "tabs": {
+    "primary": "Principale",
+    "offers": "Oferte",
+    "alerts": "Alerte",
+    "noise": "Zgomot"
+  },
   "filters": {
     "categoryChip": "Categorie: {{category}}",
     "attachment": "Are atașament",

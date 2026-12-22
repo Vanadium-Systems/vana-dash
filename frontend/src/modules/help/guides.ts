@@ -266,8 +266,8 @@ const SOURCES: GuideSource[] = [
         en: 'Each message is on one line, with a preview of the text; unread ones are bold. Open one from the list; it is marked as read only for you. On hover, the actions (archive, delete, read / unread, snooze) replace the date.',
       },
       {
-        ro: 'AI-ul local pune fiecărui email primit o categorie: Lead (cineva vrea să cumpere de la noi), Ofertă (cineva ne vinde ceva), Suport, Factură, Contabilitate, Alertă (din sistemele noastre), Candidați sau Zgomot. Din „Filtre” alegi categoria pe care vrei s-o vezi. Poate greși, așa că uită-te din când în când și în Zgomot.',
-        en: 'The local AI gives each received email a category: Lead (someone wants to buy from us), Offer (someone sells to us), Support, Invoice, Accounting, Alert (from our own systems), Jobs or Noise. Under “Filters” pick the category you want to see. It can be wrong, so look through Noise now and then.',
+        ro: 'AI-ul local pune fiecărui email primit o categorie: Lead (cineva vrea să cumpere de la noi), Ofertă (cineva ne vinde ceva), Suport, Factură, Contabilitate, Alertă (din sistemele noastre), Candidați sau Zgomot. Din „Filtre” alegi categoria pe care vrei s-o vezi. În Inbox, filele Principale, Oferte, Alerte și Zgomot sortează după categorie; Principale le ascunde pe celelalte trei. Poate greși, așa că uită-te din când în când și în Zgomot.',
+        en: 'The local AI gives each received email a category: Lead (someone wants to buy from us), Offer (someone sells to us), Support, Invoice, Accounting, Alert (from our own systems), Jobs or Noise. Under “Filters” pick the category you want to see. In the Inbox, the tabs Primary, Offers, Alerts and Noise sort by category; Primary hides the other three. It can be wrong, so look through Noise now and then.',
       },
       {
         ro: 'O conversație lungă sau cu mai multe mesaje are sus un rezumat scris de AI-ul local, refăcut când vine un mesaj nou. La restul apeși „Rezumă”. Pentru sume și termene, uită-te în mesaj.',

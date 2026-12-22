@@ -841,6 +841,13 @@
       "when": 1797511000000,
       "tag": "0119_email_thread_ai",
       "breakpoints": true
+    },
+    {
+      "idx": 120,
+      "version": "7",
+      "when": 1797926000000,
+      "tag": "0120_email_ai_categories",
+      "breakpoints": true
     }
   ]
 }

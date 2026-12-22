@@ -143,8 +143,15 @@ export async function classifyEmailLocal(input: {
   return EmailClassificationSchema.parse(parsed)
 }
 
-const SUMMARIZE_SYSTEM_PROMPT =
-  'Summarize the email conversation in Romanian in 2-3 short, concrete sentences: what happened, what remains open, and who needs to reply. No introductions, no bullet lists, no extra commentary.'
+// A small CPU model fills a fixed "who replies" slot even for receipts and notifications, so the
+// slot is asked for only when people actually wrote to each other.
+const SUMMARIZE_SYSTEM_PROMPT = [
+  'Summarize the email conversation in natural, grammatical Romanian. No introductions, no bullet lists, no extra commentary.',
+  'Messages marked (in) were received by us, (out) were sent by us.',
+  'If it is an automated or one-way message (receipt, invoice, order confirmation, notification, ticket confirmation, newsletter): write ONE sentence with the fact (what, amount, number, date). Do not say anyone needs to reply or act unless the message explicitly asks for it.',
+  'If people wrote to each other: 2-3 short sentences: what happened, what is still open, and who needs to reply. If nothing is open, say so briefly.',
+  'Only state what the messages say; never guess reasons or add advice. Keep technical terms, product names, codes and company names as written (e.g. bucket, policy, CUI, e-Factura); do not translate them.',
+].join('\n')
 
 export async function summarizeMessagesLocal(
   messages: Array<{ from: string; direction: string; bodyText: string; createdAt: string }>,

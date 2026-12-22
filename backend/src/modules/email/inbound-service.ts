@@ -501,11 +501,15 @@ function buildThreadConditions(
   }
   if (query?.unread) conditions.push(unreadThreadFilter(me))
   if (query?.category) conditions.push(eq(emailThreads.aiCategory, query.category))
+  if (query?.tab === 'primary') conditions.push(sql`(${emailThreads.aiCategory} IS NULL OR ${emailThreads.aiCategory} NOT IN ('noise', 'alert', 'offer'))`)
+  else if (query?.tab) conditions.push(eq(emailThreads.aiCategory, INBOX_TAB_CATEGORY[query.tab]))
   // ISO strings cast in SQL: postgres.js cannot bind a Date inside a raw sql`` fragment.
   if (query?.after) conditions.push(sql`${emailThreads.lastMessageAt} >= ${query.after}::timestamptz`)
   if (query?.before) conditions.push(sql`${emailThreads.lastMessageAt} < ${query.before}::timestamptz`)
   return conditions
 }
+
+const INBOX_TAB_CATEGORY = { offers: 'offer', alerts: 'alert', noise: 'noise' } as const
 
 /** Total de thread-uri pt. filtrul curent — pt. paginare (Stefan navighează pagini vechi din
  *  arhivă). Un singur COUNT, regula #9 CLAUDE.md — nu numărăm array-ul deja tras în JS. */
@@ -783,7 +787,8 @@ export async function getUnreadCounts(me: SessionUser): Promise<{ inbox: number;
       folder: emailMessages.folder,
       // Threads, not messages: the list shows one row per thread, and opening it reads all of it.
       count: sql<number>`count(DISTINCT ${emailMessages.threadId})::int`,
-      // What the badges count: not snoozed, not under a label with notifications off, not noise.
+      // What the badges count: not snoozed, not under a label with notifications off, not in a tab other than Primary
+      // (noise, alert, offer).
       // The AI category is on the thread, so it only covers messages up to the one it classified:
       // a newer reply counts until it is classified too.
       // Columns are written out: drizzle drops the table name here, and inside a subquery they would
@@ -796,7 +801,7 @@ export async function getUnreadCounts(me: SessionUser): Promise<{ inbox: number;
         AND NOT EXISTS (
           SELECT 1 FROM email_threads t
           JOIN email_messages c ON c.id = t.ai_classified_message_id
-          WHERE t.id = email_messages.thread_id AND t.ai_category = 'noise'
+          WHERE t.id = email_messages.thread_id AND t.ai_category IN ('noise', 'alert', 'offer')
             AND email_messages.received_at <= COALESCE(c.received_at, c.created_at))
       ))::int`,
     })

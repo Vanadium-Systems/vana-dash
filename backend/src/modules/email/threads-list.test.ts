@@ -200,6 +200,24 @@ describe('listThreads: AI category', () => {
   })
 })
 
+describe('listThreads: inbox tabs', () => {
+  it('keeps noise, alerts and offers out of Primary and gives each its own tab', async () => {
+    const from = `tabs-${RUN}@example.com`
+    const made: Record<string, string> = {}
+    for (const category of [null, 'lead', 'offer', 'alert', 'noise'] as const) {
+      const { thread } = await makeThread({ from })
+      if (category) await db.update(emailThreads).set({ aiCategory: category }).where(eq(emailThreads.id, thread.id))
+      made[category ?? 'none'] = thread.id
+    }
+    const ids = async (tab: 'primary' | 'offers' | 'alerts' | 'noise') =>
+      (await listThreads(everything, { folder: 'inbox', from, tab, limit: 200 })).map((r) => r.id)
+    expect((await ids('primary')).sort()).toEqual([made.none, made.lead].sort())
+    expect(await ids('offers')).toEqual([made.offer])
+    expect(await ids('alerts')).toEqual([made.alert])
+    expect(await ids('noise')).toEqual([made.noise])
+  })
+})
+
 describe('listThreads: search', () => {
   const search = async (q: string) => (await listThreads(everything, { q, limit: 200 })).filter((t) => threadIds.includes(t.id))
 
@@ -334,7 +352,7 @@ describe('listThreads: snooze', () => {
 })
 
 describe('getUnreadCounts: what the badges count', () => {
-  it('leaves out noise, muted labels and snoozed mail, and counts a reply newer than the classified message', async () => {
+  it('leaves out noise, alerts, offers, muted labels and snoozed mail, and counts a reply newer than the classified message', async () => {
     const from = `sender-${RUN}@example.com`
     const before = await getUnreadCounts(everything)
     const added = async () => {
