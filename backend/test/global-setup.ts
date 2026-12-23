@@ -41,7 +41,7 @@ const TEST_COMPANY = {
 export default async function setup(project: TestProject): Promise<(() => Promise<void>) | void> {
   await import('./setup.js')
   const workers = project.config.maxWorkers
-  const admin = postgres(withDatabase(TEST_DATABASE_URL, 'postgres'), { max: 1, onnotice: () => {} })
+  const admin = postgres(withDatabase(TEST_DATABASE_URL, 'postgres'), { max: 1, max_lifetime: null, onnotice: () => {} })
   try {
     await admin`select 1`
   } catch (err) {
@@ -49,6 +49,14 @@ export default async function setup(project: TestProject): Promise<(() => Promis
     console.warn(`[global-setup] no database, only the unit tests can pass: ${String(err)}`)
     await admin.end()
     return
+  }
+  // A second run on the same base would drop the databases this one is using. The lock lives as long
+  // as the connection, so a killed run releases it.
+  const lock = `vitest:${databaseName(TEST_DATABASE_URL)}`
+  const [free] = await admin`select pg_try_advisory_lock(hashtext(${lock})) as ok`
+  if (!free!.ok) {
+    console.warn('[global-setup] another test run is using this database, waiting for it')
+    await admin`select pg_advisory_lock(hashtext(${lock}))`
   }
   // CI prepares its own base, with the grants of the RLS role.
   if (!process.env.TEST_DATABASE_URL) await prepareBase(admin)
