@@ -4,9 +4,25 @@
  * fixe. Integration test, pg real (dashboard_config) — mai simplu decât mockuit
  * settings-service.js, și exercită drumul real prin getEmailSettings.
  */
-import { beforeEach, describe, expect, it } from 'vitest'
+import { eq } from 'drizzle-orm'
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { db } from '../../shared/db/client.js'
+import { dashboardConfig } from '../../shared/db/schema/index.js'
+import { type EmailIdentity, getIdentities } from '../../shared/lib/email-identities.js'
 import { updateEmailSettings } from './settings-service.js'
 import { buildSignature } from './signature.js'
+
+let before: EmailIdentity[]
+
+async function saveIdentities(value: EmailIdentity[]) {
+  await db.update(dashboardConfig).set({ value }).where(eq(dashboardConfig.key, 'email.identities'))
+}
+
+beforeAll(async () => {
+  before = await getIdentities()
+  await saveIdentities([...before.filter((i) => i.key !== 'sales'), { key: 'sales', label: 'Sales', fromAddress: 'sales@example.com' }])
+})
+afterAll(() => saveIdentities(before))
 
 describe('buildSignature (2026-08-11 — semnătura e HTML, nu mai text simplu wrapped cu <br>)', () => {
   it('uses the stored signature HTML directly (unescaped) in the html output', async () => {

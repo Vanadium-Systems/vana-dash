@@ -79,7 +79,10 @@ import { securityHeadersPlugin } from './shared/plugins/security-headers.js'
 
 export async function buildServer() {
   const app = Fastify({
-    logger: config.isProduction
+    // Under Vitest only errors: the suite makes thousands of requests, and one line for each hid the failures.
+    logger: process.env.VITEST
+      ? { level: 'error' }
+      : config.isProduction
       ? true
       : { transport: { target: 'pino-pretty', options: { translateTime: 'HH:MM:ss' } } },
     // Default Fastify (1MB) e prea mic pt. atașamente email (base64 în body JSON,

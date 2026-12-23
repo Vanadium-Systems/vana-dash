@@ -21,7 +21,7 @@ const {
   transitionSignal,
 } = await import('./service.js')
 
-const BACKUP_DIR = './backup-test'
+const BACKUP_DIR = process.env.BACKUP_DIR!
 const syncLogIds: string[] = []
 
 function writeBackupFile(name: string, ageHours: number) {

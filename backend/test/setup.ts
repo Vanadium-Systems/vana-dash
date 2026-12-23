@@ -1,7 +1,16 @@
+import { TEST_DATABASE_URL, withDatabase, workerDatabase } from './databases.js'
+
 // Env defaults pentru teste — rulează înainte de orice import de config.
-// DB-ul de test e Postgres-ul de dev din infra/docker-compose.yml.
-process.env.DATABASE_URL ??= 'postgres://vanadash:vanadash@localhost:5433/vanadash'
-// Forced, not defaulted: config.ts loads the developer's .env, and the tests share the dev DB, so
+// No worker id = global-setup, which prepares the base the workers copy.
+const worker = process.env.VITEST_POOL_ID
+process.env.DATABASE_URL = worker ? withDatabase(TEST_DATABASE_URL, workerDatabase(worker)) : TEST_DATABASE_URL
+// Set even when empty, so that .env cannot point the tests at the dev database.
+process.env.RLS_ENABLED ??= 'false'
+process.env.DATABASE_URL_APP ??= ''
+if (process.env.DATABASE_URL_APP && worker) {
+  process.env.DATABASE_URL_APP = withDatabase(process.env.DATABASE_URL_APP, workerDatabase(worker))
+}
+// Forced, not defaulted: config.ts loads the developer's .env, so
 // a real key here sends to real phones, browsers and providers (667d7358: every test push reached a
 // phone). Tests that need one set their own.
 for (const name of ['FIREBASE_SERVICE_ACCOUNT_JSON', 'VAPID_PRIVATE_KEY', 'VAPID_PUBLIC_KEY', 'ANTHROPIC_API_KEY', 'OPENROUTER_API_KEY', 'LOCAL_AI_API_KEY', 'LIVEKIT_API_KEY', 'LIVEKIT_API_SECRET', 'ANAF_CLIENT_SECRET']) {
@@ -21,12 +30,12 @@ process.env.RESEND_API_KEY = 'test-resend-api-key'
 // Storage separat pt. teste — `./storage` (default) poate fi deținut de root într-un
 // mediu unde app-ul a rulat cândva în Docker; testele nu trebuie să depindă de
 // permisiunile acelui folder și nici să-l polueze cu fișiere de test.
-process.env.STORAGE_DIR ??= './storage-test'
+process.env.STORAGE_DIR ??= `./storage-test/w${worker ?? 0}`
 // Track A (monitorizare server) — token fix pt. teste de integrare pe ruta de ingest,
 // director separat pt. semnalul de backup (nu `/backups`, care poate să nu existe/fie
 // scriptibil în mediul de test).
 process.env.HOST_METRICS_INGEST_TOKEN ??= 'test-host-metrics-ingest-token'
-process.env.BACKUP_DIR ??= './backup-test'
+process.env.BACKUP_DIR ??= `./backup-test/w${worker ?? 0}`
 // Sprint D, Track 5 — token fix pt. teste de integrare pe ruta de ingest email Cloudflare
 // (pattern identic host-metrics de mai sus).
 process.env.CLOUDFLARE_EMAIL_INGEST_TOKEN ??= 'test-cloudflare-email-ingest-token'

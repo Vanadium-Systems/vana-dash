@@ -42,8 +42,12 @@ export function HomeWindow({ signals, firstTo }: HomeWindowProps) {
   const { now, moment } = useClock()
   const [photoReady, setPhotoReady] = useState(false)
   useEffect(() => {
-    const idle = window.requestIdleCallback ?? ((callback: () => void) => window.setTimeout(callback, 200))
-    idle(() => setPhotoReady(true))
+    if (!window.requestIdleCallback) {
+      const timer = window.setTimeout(() => setPhotoReady(true), 200)
+      return () => window.clearTimeout(timer)
+    }
+    const idle = window.requestIdleCallback(() => setPhotoReady(true))
+    return () => window.cancelIdleCallback(idle)
   }, [])
 
   const forecast = signals ? homeForecast(signals) : null
