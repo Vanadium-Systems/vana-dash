@@ -133,7 +133,9 @@
     "cancelled": "Anulat"
   },
   "actions": {
-    "forward": "Redirecționează"
+    "forward": "Redirecționează",
+    "notSpam": "Nu e spam",
+    "moveToInbox": "Mută în Inbox"
   },
   "drafts": {
     "deleted": "Draft șters",
@@ -183,6 +185,9 @@
   "toasts": {
     "archived": "Arhivat",
     "moved": {
+      "inbox_one": "Conversație mutată în Inbox",
+      "inbox_few": "{{count}} conversații mutate în Inbox",
+      "inbox_other": "{{count}} de conversații mutate în Inbox",
       "archive_one": "Conversație arhivată",
       "archive_few": "{{count}} conversații arhivate",
       "archive_other": "{{count}} de conversații arhivate",

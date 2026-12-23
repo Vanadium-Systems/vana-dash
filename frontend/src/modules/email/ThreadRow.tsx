@@ -1,4 +1,4 @@
-import { Archive, Check, Clock, FileText, Image as ImageIcon, Mail, MailOpen, MoreHorizontal, Paperclip, ShieldAlert, Star, Trash2 } from 'lucide-react'
+import { Archive, Check, Clock, FileText, Image as ImageIcon, Inbox, Mail, MailOpen, MoreHorizontal, Paperclip, ShieldAlert, Star, Trash2 } from 'lucide-react'
 import type { MouseEvent, ReactNode } from 'react'
 import { Highlight } from '@/shared/components/Highlight'
 import { Button } from '@/shared/components/ui/button'
@@ -10,11 +10,24 @@ import { useSwipeRow } from '@/shared/hooks/use-swipe-row'
 import { formatDateTime, formatListDate } from '@/shared/lib/format'
 import { haptic } from '@/shared/lib/haptics'
 import { t } from '@/shared/lib/i18n'
-import type { EmailThread } from '@/shared/lib/types'
+import type { EmailFolder, EmailThread } from '@/shared/lib/types'
 import { cn } from '@/shared/lib/utils'
 import { SnoozeMenu, snoozeOptions } from './SnoozeMenu'
 
-export type MoveFolder = 'archive' | 'spam' | 'trash'
+export type MoveFolder = EmailFolder
+
+/**
+ * The folder a thread can be taken out of, or null when it is only in the Inbox. A thread is listed
+ * in every folder that holds one of its messages, so the folder on screen counts too.
+ */
+export function outsideInbox(folder: EmailFolder | null | undefined, viewFolder?: EmailFolder | 'all'): Exclude<EmailFolder, 'inbox'> | null {
+  if (folder && folder !== 'inbox') return folder
+  return viewFolder && viewFolder !== 'inbox' && viewFolder !== 'all' ? viewFolder : null
+}
+
+export function toInboxLabel(from: EmailFolder): string {
+  return from === 'spam' ? t('email:actions.notSpam') : t('email:actions.moveToInbox')
+}
 
 /** "Ana Pop <ana@x.ro>" → "Ana Pop"; a bare address stays as it is. */
 export function senderName(address: string | null): string {
@@ -97,6 +110,7 @@ export function ThreadRow({
   selected,
   focused,
   showFolder,
+  viewFolder,
   mailboxLabel,
   onActivate,
   onToggle,
@@ -114,6 +128,7 @@ export function ThreadRow({
   selected: boolean
   focused: boolean
   showFolder: boolean
+  viewFolder?: EmailFolder | 'all'
   mailboxLabel: string | null
   onActivate: (e: MouseEvent) => void
   onToggle: () => void
@@ -141,8 +156,15 @@ export function ThreadRow({
   const subject = thread.subject || t('email:labels.noSubject')
   const folderKey = showFolder && thread.folder && thread.folder !== 'inbox' ? FOLDER_LABEL[thread.folder] : undefined
 
+  const from = outsideInbox(thread.folder, viewFolder)
+
   const menuItems = (
     <>
+      {from ? (
+        <DropdownMenuItem onClick={() => onMove('inbox')}>
+          <Inbox className="h-4 w-4" /> {toInboxLabel(from)}
+        </DropdownMenuItem>
+      ) : null}
       <DropdownMenuItem onClick={() => onMove('archive')}>
         <Archive className="h-4 w-4" /> {t('common:actions.archive')}
         <MenuShortcut>E</MenuShortcut>
@@ -157,10 +179,12 @@ export function ThreadRow({
           <Clock className="h-4 w-4" /> {t(`email:snooze.${option.key}`)}
         </DropdownMenuItem>
       ))}
-      <DropdownMenuItem onClick={() => onMove('spam')}>
-        <ShieldAlert className="h-4 w-4" /> {t('email:folders.spam')}
-        <MenuShortcut>!</MenuShortcut>
-      </DropdownMenuItem>
+      {from !== 'spam' ? (
+        <DropdownMenuItem onClick={() => onMove('spam')}>
+          <ShieldAlert className="h-4 w-4" /> {t('email:folders.spam')}
+          <MenuShortcut>!</MenuShortcut>
+        </DropdownMenuItem>
+      ) : null}
       <DropdownMenuItem destructive onClick={() => onMove('trash')}>
         <Trash2 className="h-4 w-4" /> {t('common:actions.delete')}
         <MenuShortcut>#</MenuShortcut>
@@ -296,9 +320,15 @@ export function ThreadRow({
             {formatListDate(thread.lastMessageAt)}
           </time>
           <span className="absolute inset-y-0 right-0 hidden items-center rounded bg-muted [@media(hover:hover)_and_(pointer:fine)]:group-focus-within:flex [@media(hover:hover)_and_(pointer:fine)]:group-hover:flex">
-            <HoverAction label={t('common:actions.archive')} onClick={() => onMove('archive')}>
-              <Archive className="h-4 w-4" />
-            </HoverAction>
+            {from ? (
+              <HoverAction label={toInboxLabel(from)} onClick={() => onMove('inbox')}>
+                <Inbox className="h-4 w-4" />
+              </HoverAction>
+            ) : (
+              <HoverAction label={t('common:actions.archive')} onClick={() => onMove('archive')}>
+                <Archive className="h-4 w-4" />
+              </HoverAction>
+            )}
             <HoverAction label={t('common:actions.delete')} onClick={() => onMove('trash')}>
               <Trash2 className="h-4 w-4" />
             </HoverAction>

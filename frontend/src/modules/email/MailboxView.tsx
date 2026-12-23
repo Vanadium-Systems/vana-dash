@@ -1,5 +1,5 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Archive, Check, ChevronLeft, ChevronRight, Mail, RefreshCw, ShieldAlert, Trash2 } from 'lucide-react'
+import { Archive, Check, ChevronLeft, ChevronRight, Inbox, Mail, RefreshCw, ShieldAlert, Trash2 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
@@ -30,19 +30,19 @@ import { extractEmailAddress } from './identity'
 import { identitiesFor } from './IdentityField'
 import { filterParams, MailSearch, useMailFilters } from './MailSearch'
 import { SnoozeMenu } from './SnoozeMenu'
-import { ThreadRow, type MoveFolder } from './ThreadRow'
+import { outsideInbox, ThreadRow, toInboxLabel, type MoveFolder } from './ThreadRow'
 import { ThreadView } from './ThreadView'
 import { toastError } from '@/shared/lib/errors'
 
-// Archive, spam and trash say what they did and can be undone (E8); undo puts each thread back in
+// Moves between folders say what they did and can be undone (E8); undo puts each thread back in
 // the folder it came from. Sequential on purpose: the bulk route shares the global rate limit.
-async function moveThreads(threads: EmailThread[], folder: MoveFolder, onDone: () => void) {
+async function moveThreads(threads: EmailThread[], folder: MoveFolder, viewFolder: MoveFolder | 'all' | undefined, onDone: () => void) {
   const withMessage = threads.filter((thread) => thread.latestMessageId)
   if (withMessage.length === 0) return
   const ids = withMessage.map((thread) => thread.latestMessageId as string)
   const byOrigin = new Map<string, string[]>()
   for (const thread of withMessage) {
-    const origin = thread.folder ?? 'inbox'
+    const origin = outsideInbox(thread.folder, viewFolder) ?? 'inbox'
     byOrigin.set(origin, [...(byOrigin.get(origin) ?? []), thread.latestMessageId as string])
   }
   await undoToast(
@@ -250,7 +250,7 @@ export function MailboxView({ view }: { view: Extract<EmailView, { kind: 'mailbo
 
   const move = (targets: EmailThread[], folder: MoveFolder) => {
     selection.clear()
-    void moveThreads(targets, folder, invalidate)
+    void moveThreads(targets, folder, view.folder, invalidate)
   }
   // A right click on a selected row acts on the whole selection, as in a file manager.
   const targetsFor = (thread: EmailThread) => (selection.selected.has(thread.id) ? selectedThreads : [thread])
@@ -325,18 +325,29 @@ export function MailboxView({ view }: { view: Extract<EmailView, { kind: 'mailbo
     }
   }, [items, selectedId, page, pageSize, total])
 
+  const selectedOrigins = selectedThreads.map((thread) => outsideInbox(thread.folder, view.folder))
+  const allSpam = selectedOrigins.length > 0 && selectedOrigins.every((origin) => origin === 'spam')
+  const selectionToInbox = selectedOrigins.some(Boolean) ? toInboxLabel(allSpam ? 'spam' : 'archive') : null
+
   const selectionActions = (
     <>
       <span role="status" aria-live="polite" className="text-sm text-muted-foreground">
         {bulkUpdate.isPending ? t('email:toasts.bulk.working') : ''}
       </span>
+      {selectionToInbox ? (
+        <Button variant="ghost" size="sm" onClick={() => move(selectedThreads, 'inbox')}>
+          <Inbox className="h-4 w-4" /> {selectionToInbox}
+        </Button>
+      ) : null}
       <Button variant="ghost" size="sm" onClick={() => move(selectedThreads, 'archive')}>
         <Archive className="h-4 w-4" /> {t('common:actions.archive')}
       </Button>
       <SnoozeMenu onSnooze={(until) => bulkUpdate.mutate({ targets: selectedThreads, patch: { snoozedUntil: until } })} disabled={bulkUpdate.isPending} triggerClassName="inline-flex h-control-sm items-center rounded-md px-2 text-muted-foreground hover:bg-muted hover:text-foreground" />
-      <Button variant="ghost" size="sm" onClick={() => move(selectedThreads, 'spam')}>
-        <ShieldAlert className="h-4 w-4" /> {t('email:folders.spam')}
-      </Button>
+      {allSpam ? null : (
+        <Button variant="ghost" size="sm" onClick={() => move(selectedThreads, 'spam')}>
+          <ShieldAlert className="h-4 w-4" /> {t('email:folders.spam')}
+        </Button>
+      )}
       <Button variant="ghost" size="sm" onClick={() => move(selectedThreads, 'trash')}>
         <Trash2 className="h-4 w-4" /> {t('common:actions.delete')}
       </Button>
@@ -432,6 +443,7 @@ export function MailboxView({ view }: { view: Extract<EmailView, { kind: 'mailbo
                   selected={selection.selected.has(thread.id)}
                   focused={focusIndex === index}
                   showFolder={showFolder}
+                  viewFolder={view.folder}
                   mailboxLabel={mailboxLabelFor(thread)}
                   onActivate={(e) => handleRowActivate(e, thread.id)}
                   onToggle={() => selection.toggle(thread.id)}
@@ -474,6 +486,11 @@ export function MailboxView({ view }: { view: Extract<EmailView, { kind: 'mailbo
           <span role="status" aria-live="polite" className="text-sm text-muted-foreground">
         {bulkUpdate.isPending ? t('email:toasts.bulk.working') : ''}
       </span>
+          {selectionToInbox ? (
+            <Button variant="ghost" size="icon-sm" title={selectionToInbox} aria-label={selectionToInbox} onClick={() => move(selectedThreads, 'inbox')}>
+              <Inbox className="h-4 w-4" />
+            </Button>
+          ) : null}
           <Button variant="ghost" size="icon-sm" title={t('common:actions.archive')} aria-label={t('common:actions.archive')} onClick={() => move(selectedThreads, 'archive')}>
             <Archive className="h-4 w-4" />
           </Button>
@@ -487,7 +504,7 @@ export function MailboxView({ view }: { view: Extract<EmailView, { kind: 'mailbo
         </SelectionBar>
       ) : null}
       {selectedId ? (
-        <ThreadView threadId={selectedId} neighbors={neighbors} onNavigate={setSelectedId} onBack={() => setSelectedId(null)} onChanged={invalidate} />
+        <ThreadView threadId={selectedId} viewFolder={view.folder} neighbors={neighbors} onNavigate={setSelectedId} onBack={() => setSelectedId(null)} onChanged={invalidate} />
       ) : null}
       {viewer ? (
         <FileViewer

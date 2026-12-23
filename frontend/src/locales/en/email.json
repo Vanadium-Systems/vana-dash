@@ -129,7 +129,9 @@
     "cancelled": "Undone"
   },
   "actions": {
-    "forward": "Forward"
+    "forward": "Forward",
+    "notSpam": "Not spam",
+    "moveToInbox": "Move to Inbox"
   },
   "drafts": {
     "deleted": "Draft deleted",
@@ -178,6 +180,8 @@
   "toasts": {
     "archived": "Archived",
     "moved": {
+      "inbox_one": "Conversation moved to Inbox",
+      "inbox_other": "{{count}} conversations moved to Inbox",
       "archive_one": "Conversation archived",
       "archive_other": "{{count}} conversations archived",
       "spam_one": "Conversation moved to Spam",

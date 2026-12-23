@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray, isNull, sql, type SQL } from 'drizzle-orm'
+import { and, asc, desc, eq, inArray, isNull, or, sql, type SQL } from 'drizzle-orm'
 import type { FastifyBaseLogger } from 'fastify'
 import { foldDiacritics, foldedIlike, foldedSql } from '../../shared/lib/text.js'
 import type { z } from 'zod'
@@ -995,10 +995,22 @@ export async function bulkUpdateMessages(
     changes.labelId = patch.labelId
   }
 
+  // A folder move takes the whole conversation: the list sends one message per thread, and a thread
+  // stays listed in a folder as long as any of its received messages is there.
+  const targets =
+    patch.folder === undefined
+      ? inArray(emailMessages.id, ids)
+      : or(
+          inArray(emailMessages.id, ids),
+          and(
+            eq(emailMessages.direction, 'in'),
+            inArray(emailMessages.threadId, db.select({ threadId: emailMessages.threadId }).from(emailMessages).where(inArray(emailMessages.id, ids))),
+          ),
+        )
   const rows = await db
     .update(emailMessages)
     .set(changes)
-    .where(and(inArray(emailMessages.id, ids), isNull(emailMessages.deletedAt), messageVisibleTo(await mailboxAddresses(me))))
+    .where(and(targets, isNull(emailMessages.deletedAt), messageVisibleTo(await mailboxAddresses(me))))
     .returning({ id: emailMessages.id, threadId: emailMessages.threadId })
   // Citirea în masă e tot per om: pentru fiecare fir atins, starea lui de citit.
   if (patch.isRead !== undefined) {

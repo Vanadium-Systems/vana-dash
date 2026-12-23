@@ -4,6 +4,14 @@ Notable changes, newest first. The app is deployed continuously from `main`, so 
 dated rather than versioned. What users see is also listed in the app, under Updates
 (`frontend/src/modules/updates/releases.ts`).
 
+## 2026-12-23: out of Spam
+
+### Added
+- **"Not spam" in Spam, "Move to Inbox" in Archive and Trash**: on the row, in the open thread and for a selection, with undo.
+
+### Fixed
+- **A folder move from the email list takes the whole thread.** `bulk-update` changed only the message it was sent, so a thread with several received messages also stayed in its old folder.
+
 ## 2026-12-22: more email categories
 
 ### Changed

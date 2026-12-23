@@ -230,6 +230,30 @@ describe('Acțiuni de mailbox', () => {
     expect(rows.every((r) => r.folder === 'trash' && r.isRead)).toBe(true)
   })
 
+  it('bulk-update with a folder moves every received message of the thread', async () => {
+    const subjects = [`Not spam A ${RUN_ID}`, `Not spam B ${RUN_ID}`]
+    createdSubjects.push(...subjects)
+    const found = []
+    for (const [i, subject] of subjects.entries()) {
+      const messageId = `email-notspam-${i}-${RUN_ID}`
+      await postCloudflareWebhook(cloudflarePayload(messageId, `notspam-${i}-${RUN_ID}@example.com`, subject))
+      found.push((await findBySourceMessageId(messageId))!)
+    }
+    const [older, latest] = found as [(typeof found)[number], (typeof found)[number]]
+    await db.update(emailMessages).set({ folder: 'spam', threadId: latest.threadId }).where(inArray(emailMessages.id, [older.id, latest.id]))
+
+    const res = await app.inject({
+      method: 'POST',
+      url: '/api/email/messages/bulk-update',
+      headers: { cookie },
+      payload: { ids: [latest.id], patch: { folder: 'inbox' } },
+    })
+    expect(res.statusCode).toBe(200)
+
+    const rows = await db.select().from(emailMessages).where(eq(emailMessages.threadId, latest.threadId))
+    expect(rows.map((r) => r.folder)).toEqual(['inbox', 'inbox'])
+  })
+
   it('forward pornește o conversație nouă, cu subiect Fwd: și re-atașează originalul', async () => {
     const subject = `Original pt forward ${RUN_ID}`
     createdSubjects.push(subject, `Fwd: ${subject}`)

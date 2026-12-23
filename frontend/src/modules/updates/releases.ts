@@ -25,6 +25,15 @@ export interface Release {
 
 const SOURCES: ReleaseSource[] = [
   {
+    publishedAt: '2026-12-23T14:55:00+02:00',
+    title: { ro: 'Scoți un email din Spam', en: 'Take an email out of Spam' },
+    body: {
+      ro: 'În Spam ai acum „Nu e spam”, iar în Arhivă și în Coș „Mută în Inbox”: pe rând, în conversația deschisă și pentru mai multe selectate. Mutarea, arhivarea și ștergerea din listă iau acum toată conversația; înainte mutau doar ultimul mesaj, iar o conversație cu mai multe mesaje rămânea și în folderul vechi.',
+      en: 'Spam now has “Not spam”, and Archive and Trash have “Move to Inbox”: on the row, in the open conversation and for several selected ones. Moving, archiving and deleting from the list now take the whole conversation; before, only the last message moved and a longer conversation also stayed in the old folder.',
+    },
+    features: ['email.view'],
+  },
+  {
     publishedAt: '2026-12-22T11:00:00+02:00',
     title: { ro: 'Mai multe categorii în Email', en: 'More categories in Email' },
     body: {

@@ -302,6 +302,10 @@ const SOURCES: GuideSource[] = [
         en: 'Right-click a message for the same menu: archive, read / unread, spam, delete. On a phone, swipe left to delete it.',
       },
       {
+        ro: 'Un email ajuns greșit în Spam îl scoți cu „Nu e spam”: pe rând, în conversația deschisă sau pentru mai multe selectate. În Arhivă și în Coș, același buton se numește „Mută în Inbox”.',
+        en: 'Take an email out of Spam with “Not spam”: on the row, in the open conversation, or for several selected ones. In Archive and Trash the same button is called “Move to Inbox”.',
+      },
+      {
         ro: 'După arhivare, spam sau ștergere, „Anulează” din mesajul de jos pune firul înapoi unde era.',
         en: 'After archiving, spam or delete, “Undo” in the message at the bottom puts the thread back where it was.',
       },

@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Archive, ArrowLeft, ChevronDown, ChevronLeft, ChevronRight, Download, FileText, Forward, Image as ImageIcon, ListPlus, MessageSquareShare, MoreHorizontal, Paperclip, Receipt, Reply, ReplyAll, ShieldAlert, Sparkles, Star, Trash2 } from 'lucide-react'
+import { Archive, ArrowLeft, ChevronDown, ChevronLeft, ChevronRight, Download, FileText, Forward, Image as ImageIcon, Inbox, ListPlus, MessageSquareShare, MoreHorizontal, Paperclip, Receipt, Reply, ReplyAll, ShieldAlert, Sparkles, Star, Trash2 } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
@@ -27,7 +27,7 @@ import { usePhoneLayout, useSendFlowHandlers } from './compose/ComposeWindows'
 import { HtmlMessageBody } from './HtmlMessageBody'
 import { ImportEmailInvoiceDialog, type ImportEmailInvoiceTarget } from './ImportEmailInvoiceDialog'
 import { SnoozeMenu } from './SnoozeMenu'
-import { Avatar, senderName, type MoveFolder } from './ThreadRow'
+import { Avatar, outsideInbox, senderName, toInboxLabel, type MoveFolder } from './ThreadRow'
 import { errorCode, toastError } from '@/shared/lib/errors'
 import { linkFor } from '@/shared/lib/entity-links'
 import { ScheduleDialog } from '@/modules/clients/sheet/ScheduleDialog'
@@ -118,12 +118,14 @@ export function buildThreadItems(messages: EmailMessage[], expandedIds: Set<stri
 
 export function ThreadView({
   threadId,
+  viewFolder,
   neighbors,
   onNavigate,
   onBack,
   onChanged,
 }: {
   threadId: string
+  viewFolder?: MoveFolder | 'all'
   neighbors: ThreadNeighbors | null
   onNavigate: (threadId: string) => void
   onBack: () => void
@@ -203,8 +205,9 @@ export function ThreadView({
   }, [detail.data, onChanged, threadId])
 
   const inboundIds = (detail.data?.messages ?? []).filter((m) => m.direction === 'in').map((m) => m.id)
+  const from = outsideInbox(detail.data?.messages.find((m) => m.direction === 'in')?.folder, viewFolder)
   const applyFolder = (folder: MoveFolder) => {
-    const origin = detail.data?.thread.folder ?? 'inbox'
+    const origin = from ?? 'inbox'
     onBack()
     void undoToast(
       t(`email:toasts.moved.${folder}`, { count: 1 }),
@@ -320,9 +323,11 @@ export function ThreadView({
           <MessageSquareShare className="h-4 w-4" /> {t('messages:share.action')}
         </DropdownMenuItem>
       ) : null}
-      <DropdownMenuItem onClick={() => applyFolder('spam')}>
-        <ShieldAlert className="h-4 w-4" /> {t('email:folders.spam')}
-      </DropdownMenuItem>
+      {from !== 'spam' ? (
+        <DropdownMenuItem onClick={() => applyFolder('spam')}>
+          <ShieldAlert className="h-4 w-4" /> {t('email:folders.spam')}
+        </DropdownMenuItem>
+      ) : null}
     </>
   )
 
@@ -332,6 +337,12 @@ export function ThreadView({
         <Button variant="ghost" size="icon" title={t('email:thread.backToList')} aria-label={t('email:thread.backToList')} onClick={onBack}>
           <ArrowLeft className="h-4 w-4" />
         </Button>
+        {from ? (
+          <Button variant="ghost" size="sm" title={toInboxLabel(from)} aria-label={toInboxLabel(from)} onClick={() => applyFolder('inbox')}>
+            <Inbox className="h-4 w-4" />
+            <span className="hidden sm:inline">{toInboxLabel(from)}</span>
+          </Button>
+        ) : null}
         <div className="hidden items-center gap-1 sm:flex">
           <Button variant="ghost" size="icon" title={t('common:actions.archive')} aria-label={t('common:actions.archive')} onClick={() => applyFolder('archive')}>
             <Archive className="h-4 w-4" />
