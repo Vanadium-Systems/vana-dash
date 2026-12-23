@@ -9,19 +9,24 @@ permissions:
   contents: read
   packages: write
 
-concurrency:
-  group: deploy-${{ github.ref }}
-  cancel-in-progress: true
-
+# No workflow-level concurrency: it would cancel a deploy halfway through its SSH step. A newer push
+# cancels only the checks and the builds; deploys wait for each other.
 env:
   BACKEND_IMAGE: ghcr.io/vanadium-systems/vana-dash-backend
 
 jobs:
+  ci:
+    name: CI
+    uses: ./.github/workflows/ci.yml
+
   # Images and the SPA are built here, not on the VPS: the box has 1 vCPU and 1.9 GB with no
   # swap, and a build there starved the running app for ~4 minutes on every push.
   build-backend:
     name: Build backend image
     runs-on: ubuntu-latest
+    concurrency:
+      group: build-backend-${{ github.ref }}
+      cancel-in-progress: true
     steps:
       - uses: actions/checkout@v4
 
@@ -49,6 +54,9 @@ jobs:
   build-frontend:
     name: Build frontend
     runs-on: ubuntu-latest
+    concurrency:
+      group: build-frontend-${{ github.ref }}
+      cancel-in-progress: true
     steps:
       - uses: actions/checkout@v4
 
@@ -77,7 +85,10 @@ jobs:
   deploy:
     name: Deploy vana-dash
     runs-on: ubuntu-latest
-    needs: [build-backend, build-frontend]
+    needs: [ci, build-backend, build-frontend]
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
     steps:
       - uses: actions/checkout@v4
         with:
@@ -107,15 +118,31 @@ jobs:
           GHCR_USER: ${{ github.actor }}
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           IMAGE: ${{ env.BACKEND_IMAGE }}:${{ github.sha }}
+          SHA: ${{ github.sha }}
         # The token travels on stdin: on the remote command line `ps` would show it.
         run: |
           {
-            printf 'set -e\nexport GHCR_USER=%q GHCR_TOKEN=%q IMAGE=%q\n' "$GHCR_USER" "$GHCR_TOKEN" "$IMAGE"
+            printf 'set -e\nexport GHCR_USER=%q GHCR_TOKEN=%q IMAGE=%q SHA=%q\n' "$GHCR_USER" "$GHCR_TOKEN" "$IMAGE" "$SHA"
             cat <<'EOF'
           git -C "$HOME/vana-dash" fetch origin main
-          git -C "$HOME/vana-dash" reset --hard origin/main
+          # A slow run can get here after a newer commit is already live: never go back.
+          # The file is written after a deploy succeeds; HEAD moves before that, so it proves nothing.
+          live_file="$HOME/vana-dash-releases/deployed-sha"
+          if [ -s "$live_file" ]; then live=$(cat "$live_file"); else live=$(git -C "$HOME/vana-dash" rev-parse HEAD); fi
+          if [ "$live" != "$SHA" ]; then
+            older=0
+            git -C "$HOME/vana-dash" merge-base --is-ancestor "$SHA" "$live" || older=$?
+            case $older in
+              0) echo "Skipped: $live is live and already contains $SHA"; exit 0 ;;
+              1) ;;
+              *) echo "Cannot compare $SHA with the live $live, not deploying" >&2; exit 1 ;;
+            esac
+          fi
+          # The commit the image was built from, not whatever main points at by now.
+          git -C "$HOME/vana-dash" reset --hard "$SHA"
           BACKEND_IMAGE="$IMAGE" FRONTEND_TARBALL="$HOME/vana-dash-releases/frontend-dist.tgz" \
             SKIP_GIT_PULL=1 bash "$HOME/vana-dash/scripts/deploy-prod.sh"
+          echo "$SHA" > "$live_file"
           EOF
           } | ssh vps bash -s
 
@@ -148,7 +175,10 @@ jobs:
   apk:
     name: Build + publish APK
     runs-on: ubuntu-latest
-    needs: changes
+    needs: [ci, changes]
+    concurrency:
+      group: apk-${{ github.ref }}
+      cancel-in-progress: true
     if: needs.changes.outputs.native == 'true'
     steps:
       - uses: actions/checkout@v4
