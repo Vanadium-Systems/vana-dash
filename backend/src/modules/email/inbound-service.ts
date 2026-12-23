@@ -2,7 +2,7 @@ import { and, asc, desc, eq, inArray, isNull, or, sql, type SQL } from 'drizzle-
 import type { FastifyBaseLogger } from 'fastify'
 import { foldDiacritics, foldedIlike, foldedSql } from '../../shared/lib/text.js'
 import type { z } from 'zod'
-import { db } from '../../shared/db/client.js'
+import { db, dbSubquery } from '../../shared/db/client.js'
 import {
   emailAttachments,
   emailMessages,
@@ -1004,7 +1004,7 @@ export async function bulkUpdateMessages(
           inArray(emailMessages.id, ids),
           and(
             eq(emailMessages.direction, 'in'),
-            inArray(emailMessages.threadId, db.select({ threadId: emailMessages.threadId }).from(emailMessages).where(inArray(emailMessages.id, ids))),
+            inArray(emailMessages.threadId, dbSubquery.select({ threadId: emailMessages.threadId }).from(emailMessages).where(inArray(emailMessages.id, ids))),
           ),
         )
   const rows = await db
