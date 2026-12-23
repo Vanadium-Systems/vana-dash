@@ -2,10 +2,10 @@ name: CI
 
 # Runs on GitHub's runner, never on the production server, and uses no secrets:
 # pull requests from forks get exactly the same job.
+# On main, deploy.yml calls this workflow and waits for it, so a red run never reaches production.
 on:
   pull_request:
-  push:
-    branches: [main]
+  workflow_call:
 
 concurrency:
   group: ci-${{ github.ref }}
