@@ -126,15 +126,23 @@ jobs:
             cat <<'EOF'
           git -C "$HOME/vana-dash" fetch origin main
           # A slow run can get here after a newer commit is already live: never go back.
-          live=$(git -C "$HOME/vana-dash" rev-parse HEAD)
-          if [ "$live" != "$SHA" ] && git -C "$HOME/vana-dash" merge-base --is-ancestor "$SHA" "$live"; then
-            echo "Skipped: $live is live and already contains $SHA"
-            exit 0
+          # The file is written after a deploy succeeds; HEAD moves before that, so it proves nothing.
+          live_file="$HOME/vana-dash-releases/deployed-sha"
+          if [ -s "$live_file" ]; then live=$(cat "$live_file"); else live=$(git -C "$HOME/vana-dash" rev-parse HEAD); fi
+          if [ "$live" != "$SHA" ]; then
+            older=0
+            git -C "$HOME/vana-dash" merge-base --is-ancestor "$SHA" "$live" || older=$?
+            case $older in
+              0) echo "Skipped: $live is live and already contains $SHA"; exit 0 ;;
+              1) ;;
+              *) echo "Cannot compare $SHA with the live $live, not deploying" >&2; exit 1 ;;
+            esac
           fi
           # The commit the image was built from, not whatever main points at by now.
           git -C "$HOME/vana-dash" reset --hard "$SHA"
           BACKEND_IMAGE="$IMAGE" FRONTEND_TARBALL="$HOME/vana-dash-releases/frontend-dist.tgz" \
             SKIP_GIT_PULL=1 bash "$HOME/vana-dash/scripts/deploy-prod.sh"
+          echo "$SHA" > "$live_file"
           EOF
           } | ssh vps bash -s
 
