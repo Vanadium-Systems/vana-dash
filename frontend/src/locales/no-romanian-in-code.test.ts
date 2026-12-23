@@ -53,7 +53,8 @@ describe('Romanian text in frontend code', () => {
   it('lives only in src/locales and in the files that carry both languages', () => {
     const files = sourceFiles(SRC).filter((file) => !KEPT_IN_ROMANIAN.some(([path]) => relative(SRC, file).startsWith(path)))
     expect(files.flatMap(romanianLiterals)).toEqual([])
-  })
+    // Parses every source file: about 3 s alone, over the default 5 s on a busy machine.
+  }, 30_000)
 
   it('every exception still exists', () => {
     const gone = KEPT_IN_ROMANIAN.filter(([path]) => {
