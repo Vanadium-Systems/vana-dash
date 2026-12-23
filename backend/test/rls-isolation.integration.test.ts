@@ -29,6 +29,18 @@ let tenantB = ''
 let userB = { id: '', email: `admin-b-${RUN}@example.com` }
 let ownerClientId = ''
 
+// Owner rows in enough tables for the first test to mean something on an empty database, whatever
+// the other files did or did not leave behind.
+const OWNER_ROWS: [table: string, values: Record<string, string>][] = [
+  ['contract_series', { name: `Series ${RUN}`, code: RUN }],
+  ['contract_templates', { name: `Template ${RUN}`, body_html: '<p>x</p>' }],
+  ['email_labels', { name: `Label ${RUN}` }],
+  ['email_blocklist', { address: `blocked-${RUN}@example.com` }],
+  ['email_suppressions', { email: `suppressed-${RUN}@example.com` }],
+  ['prospects', { name: `Prospect ${RUN}` }],
+  ['bank_accounts', { name: `Account ${RUN}`, provider: 'manual' }],
+]
+
 function cookieOf(res: LightMyRequestResponse, name: string): string {
   const cookie = res.cookies.find((c) => c.name === name)
   if (!cookie) throw new Error(`no ${name} cookie`)
@@ -66,10 +78,19 @@ describe.skipIf(!config.rlsEnabled)('two companies with RLS on', () => {
       .values({ name: `Owner client ${RUN}`, cif: 'RO1', address: 'Str. Test 1' })
       .returning({ id: billingClients.id })
     ownerClientId = client!.id
+    for (const [table, values] of OWNER_ROWS) {
+      const columns = rawSql.join(Object.keys(values).map((c) => rawSql.identifier(c)), rawSql`, `)
+      const row = rawSql.join(Object.values(values).map((v) => rawSql`${v}`), rawSql`, `)
+      await db.execute(rawSql`insert into ${rawSql.identifier(table)} (${columns}) values (${row})`)
+    }
   })
 
   afterAll(async () => {
     await db.delete(billingClients).where(eq(billingClients.id, ownerClientId))
+    for (const [table, values] of OWNER_ROWS) {
+      const [column, value] = Object.entries(values)[0]!
+      await db.execute(rawSql`delete from ${rawSql.identifier(table)} where ${rawSql.identifier(column)} = ${value}`)
+    }
     // Company B's rows in every table, then the company. Foreign keys between its rows decide the
     // order, so the tables are retried until a pass deletes nothing more.
     await withRlsBypass(async () => {
