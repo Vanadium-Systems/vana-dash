@@ -94,6 +94,10 @@ jobs:
         with:
           sparse-checkout: .github/actions
 
+      - uses: actions/download-artifact@v4
+        with:
+          name: frontend-dist
+
       - name: Join the tailnet
         uses: ./.github/actions/vps-ssh
         with:
@@ -103,10 +107,6 @@ jobs:
           user: ${{ secrets.VPS_USER }}
           ssh-key: ${{ secrets.VPS_SSH_KEY }}
           known-hosts: ${{ secrets.VPS_KNOWN_HOSTS }}
-
-      - uses: actions/download-artifact@v4
-        with:
-          name: frontend-dist
 
       - name: Upload the SPA to the VPS
         run: |
