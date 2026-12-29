@@ -1,0 +1,21 @@
+{
+	admin off
+	auto_https off
+}
+
+:80 {
+	bind unix//run/vanadash-ai/ai.sock|0666
+
+	handle /transcribe {
+		reverse_proxy {$SERVER1_STT_UPSTREAM:127.0.0.1:8081}
+	}
+
+	handle /stt-health {
+		rewrite * /health
+		reverse_proxy {$SERVER1_STT_UPSTREAM:127.0.0.1:8081}
+	}
+
+	handle {
+		reverse_proxy {$SERVER1_LLM_UPSTREAM:127.0.0.1:8080}
+	}
+}

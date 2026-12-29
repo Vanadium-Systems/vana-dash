@@ -8,6 +8,7 @@ services:
   postgres:
     image: postgres:15-alpine
     restart: unless-stopped
+    mem_limit: 512m
     environment:
       POSTGRES_USER: ${POSTGRES_USER:?}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
@@ -32,6 +33,7 @@ services:
       context: ..
       dockerfile: infra/backend.Dockerfile
     restart: unless-stopped
+    mem_limit: 768m
     # Every variable in .env (RESEND_API_KEY, REVOLUT_*, ANAF_*, …) reaches the
     # container. Without env_file, each new key in config.ts would also have to be listed
     # here, and a forgotten one would be silently empty. `environment:` below wins over
@@ -79,12 +81,27 @@ services:
       retries: 3
       start_period: 15s
 
+  ai-bridge:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    mem_limit: 48m
+    network_mode: host
+    environment:
+      SERVER1_LLM_UPSTREAM: ${SERVER1_LLM_UPSTREAM:-127.0.0.1:8080}
+      SERVER1_STT_UPSTREAM: ${SERVER1_STT_UPSTREAM:-127.0.0.1:8081}
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt: ['no-new-privileges:true']
+    cap_drop: [ALL]
+    volumes:
+      - ./Caddyfile.ai-bridge:/etc/caddy/Caddyfile:ro
+      - ai_sock:/run/vanadash-ai
+
   caddy:
     image: caddy:2-alpine
     restart: unless-stopped
-    ports:
-      - '80:80'
-      - '443:443'
+    mem_limit: 128m
     environment:
       DOMAIN: ${DOMAIN:?}
     read_only: true
@@ -96,21 +113,33 @@ services:
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - ../frontend/dist:/srv/frontend:ro
+      - ai_sock:/run/vanadash-ai
       - caddy_data:/data
       - caddy_config:/config
     depends_on:
       backend:
         condition: service_healthy
+      ai-bridge:
+        condition: service_started
     healthcheck:
-      # Not http://localhost:80: Caddy redirects any HTTP request to https://localhost/
-      # (not to $DOMAIN), and the TLS handshake fails on the SNI "localhost", which has no
-      # site config. The local admin API (plain HTTP, no TLS, no redirect) is the right
-      # target for an internal healthcheck.
       test: ['CMD', 'wget', '-qO-', 'http://127.0.0.1:2019/config/']
       interval: 30s
       timeout: 5s
       retries: 3
       start_period: 10s
+
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    restart: unless-stopped
+    mem_limit: 128m
+    command: tunnel --no-autoupdate --config /etc/cloudflared/config.yml run
+    security_opt: ['no-new-privileges:true']
+    cap_drop: [ALL]
+    volumes:
+      - ${CLOUDFLARED_DIR:-${HOME}/vana-dash-secrets/cloudflared}:/etc/cloudflared:ro
+    depends_on:
+      caddy:
+        condition: service_healthy
 
 # One value per file, mode 600, outside the repository checkout.
 secrets:
@@ -125,3 +154,4 @@ volumes:
   caddy_config:
   storage_data:
   backup_data:
+  ai_sock:
