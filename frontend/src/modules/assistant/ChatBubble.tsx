@@ -50,7 +50,16 @@ export function ToolLine({ tools }: { tools: string[] }) {
 }
 
 function Avatar({ role }: { role: 'user' | 'assistant' }) {
-  if (role === 'assistant') return <BrandMark className="h-6 w-6" />
+  if (role === 'assistant') {
+    return (
+      <div
+        className="flex h-6 w-6 shrink-0 select-none items-center justify-center rounded-full bg-muted"
+        aria-hidden
+      >
+        <BrandMark className="h-4 w-4" />
+      </div>
+    )
+  }
   return (
     <div
       className="flex h-6 w-6 shrink-0 select-none items-center justify-center rounded-full bg-muted text-xs font-semibold text-muted-foreground"
@@ -90,8 +99,8 @@ function MessageMeta({ text, iso }: { text: string; iso?: string }) {
   )
 }
 
-/** Bula de chat (Contract E): asistent = fundal muted, colț jos-dreapta ascuțit;
- * user = primary, colț jos-stânga; ambele max-w-[85ch]; ora și copierea la hover, lângă bulă. */
+/** Chat bubble (Contract E): assistant = muted background, sharp bottom-left corner;
+ * user = primary, sharp bottom-right corner; both max-w-[85ch]; time and copy on hover, next to bubble. */
 export function ChatBubble({ message, streaming = false }: { message: BubbleMessage; streaming?: boolean }) {
   const isUser = message.role === 'user'
   return (
@@ -104,8 +113,8 @@ export function ChatBubble({ message, streaming = false }: { message: BubbleMess
           className={cn(
             'rounded-2xl px-3 py-2 text-sm leading-relaxed',
             isUser
-              ? 'rounded-bl-sm bg-primary text-primary-foreground whitespace-pre-wrap [&_a]:text-inherit'
-              : 'rounded-br-sm bg-muted/50',
+              ? 'rounded-br-sm bg-primary text-primary-foreground whitespace-pre-wrap [&_a]:text-inherit'
+              : 'rounded-bl-sm bg-muted/50',
           )}
           data-testid={isUser ? 'chat-bubble-user' : 'chat-bubble-assistant'}
         >

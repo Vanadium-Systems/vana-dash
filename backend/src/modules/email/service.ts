@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { and, desc, eq, gte, ilike, inArray, isNull, lte, ne, notInArray, or, sql, type SQL } from 'drizzle-orm'
 import type { z } from 'zod'
 import { config } from '../../shared/config.js'
-import { db } from '../../shared/db/client.js'
+import { db, dbSubquery } from '../../shared/db/client.js'
 import { billingClients, emailMessages, emailSends, emailSequenceEnrollments, emailSequences, emailSuppressions, emailTemplates } from '../../shared/db/schema/index.js'
 import { getResendSentCount, sendEmailWithResult, type SendEmailResult } from '../../shared/lib/email.js'
 import type { PreparedSend } from './scheduled-send.js'
@@ -568,7 +568,7 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
  * sursă + secvență + engagement + perioadă, exact filtrele din SentTab.tsx. Un singur loc care
  * le traduce în SQL, ca raportul și exportul să numere garantat aceleași rânduri ca tabelul.
  */
-async function buildSendFilterConditions(me: SessionUser, query: z.infer<typeof SendsFilterQuerySchema>): Promise<SQL[]> {
+export async function buildSendFilterConditions(me: SessionUser, query: z.infer<typeof SendsFilterQuerySchema>): Promise<SQL[]> {
   // An undone send never left; it stays in the table only for the undo itself.
   const conditions: SQL[] = [isNull(emailSends.deletedAt), ne(emailSends.status, 'cancelled')]
   // email.bulk sees every send of the company. Anyone else sees what they sent and what left from
@@ -586,7 +586,7 @@ async function buildSendFilterConditions(me: SessionUser, query: z.infer<typeof 
       conditions.push(
         inArray(
           emailSends.sequenceEnrollmentId,
-          db.select({ id: emailSequenceEnrollments.id }).from(emailSequenceEnrollments).where(eq(emailSequenceEnrollments.sequenceId, query.sequenceId)),
+          dbSubquery.select({ id: emailSequenceEnrollments.id }).from(emailSequenceEnrollments).where(eq(emailSequenceEnrollments.sequenceId, query.sequenceId)),
         ),
       )
     }
@@ -624,7 +624,7 @@ async function buildSendFilterConditions(me: SessionUser, query: z.infer<typeof 
   return conditions
 }
 
-export async function listSends(me: SessionUser, query: z.infer<typeof SendsQuerySchema>) {
+export async function buildSendListConditions(me: SessionUser, query: z.infer<typeof SendsQuerySchema>): Promise<SQL[]> {
   const conditions = await buildSendFilterConditions(me, query)
   if (query.templateId) conditions.push(eq(emailSends.templateId, query.templateId))
   if (query.recipient) conditions.push(eq(emailSends.recipient, query.recipient))
@@ -638,6 +638,11 @@ export async function listSends(me: SessionUser, query: z.infer<typeof SendsQuer
     const match = or(ilike(emailSends.recipient, term), ilike(emailSends.subject, term), ilike(emailSends.fromAddress, term))
     if (match) conditions.push(match)
   }
+  return conditions
+}
+
+export async function listSends(me: SessionUser, query: z.infer<typeof SendsQuerySchema>) {
+  const conditions = await buildSendListConditions(me, query)
 
   const [rows, totalRows] = await Promise.all([
     db
@@ -764,7 +769,7 @@ export async function getSendsReport(me: SessionUser, query: z.infer<typeof Send
   }
 }
 
-function csvEscape(value: string): string {
+export function csvEscape(value: string): string {
   return /[",\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value
 }
 

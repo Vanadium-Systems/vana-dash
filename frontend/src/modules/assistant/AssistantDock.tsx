@@ -211,11 +211,10 @@ export function AssistantDock() {
           >
             <div className="flex items-center gap-2 border-b px-3 py-2.5">
               <Sparkles className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
-              <span className="text-sm font-medium">{t('assistant:dock.title')}</span>
-              <span className="max-w-36 truncate rounded bg-muted px-1.5 py-0.5 font-mono text-xs text-muted-foreground">
+              <span className="min-w-0 max-w-36 truncate rounded bg-muted px-1.5 py-0.5 font-mono text-xs text-muted-foreground">
                 {location.pathname}
               </span>
-              <div className="ml-auto flex items-center gap-0.5">
+              <div className="ml-auto flex shrink-0 items-center gap-0.5">
                 <DropdownMenu>
                   <DropdownMenuTrigger
                     className="inline-flex h-7 max-w-36 items-center gap-1 rounded-md px-2 text-xs text-muted-foreground hover:bg-accent hover:text-accent-foreground"
