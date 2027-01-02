@@ -34,11 +34,30 @@ function bundlePushDecrypt(): Plugin {
   }
 }
 
+// main.tsx imports the app only after the texts are loaded, so the browser would find out about its
+// biggest file last. Downloaded from the start, still evaluated in that order.
+function preloadApp(): Plugin {
+  return {
+    name: 'preload-app',
+    transformIndexHtml(_html, { bundle }) {
+      if (!bundle) return []
+      const app = Object.values(bundle).find((c) => c.type === 'chunk' && c.moduleIds.includes(path.resolve(__dirname, 'src/App.tsx')))
+      if (app?.type !== 'chunk') throw new Error('preload-app: src/App.tsx has no chunk of its own')
+      const files = [app.fileName, ...app.imports].filter((name) => {
+        const file = bundle[name]
+        return file?.type === 'chunk' && !file.isEntry
+      })
+      return files.map((name) => ({ tag: 'link', attrs: { rel: 'modulepreload', crossorigin: true, href: `/${name}` }, injectTo: 'head' }))
+    },
+  }
+}
+
 export default defineConfig({
   // The build that served the page, for analytics events; CI passes the commit.
   define: { __APP_VERSION__: JSON.stringify(process.env.GITHUB_SHA?.slice(0, 7) ?? `${pkg.version}-${new Date().toISOString().slice(0, 10)}`) },
   plugins: [
     bundlePushDecrypt(),
+    preloadApp(),
     react(),
     VitePWA({
       registerType: 'autoUpdate',
