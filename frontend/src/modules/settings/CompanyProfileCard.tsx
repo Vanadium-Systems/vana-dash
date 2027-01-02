@@ -3,11 +3,12 @@ import { Copy, Loader2, Plus, Trash2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/shared/components/ui/button'
-import { Card, CardContent, CardTitle } from '@/shared/components/ui/card'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/shared/components/ui/card'
 import { Checkbox } from '@/shared/components/ui/checkbox'
 import { Input } from '@/shared/components/ui/input'
 import { Label } from '@/shared/components/ui/label'
 import { Select } from '@/shared/components/ui/select'
+import { Skeleton } from '@/shared/components/ui/skeleton'
 import { ME_QUERY_KEY } from '@/shared/hooks/use-me'
 import { api } from '@/shared/lib/api'
 import { getLocale, t } from '@/shared/lib/i18n'
@@ -75,8 +76,19 @@ const EMPTY_PROFILE: CompanyProfile = {
   workLocations: [],
 }
 
+type TimeZoneOption = { value: string; label: string }
+let cachedTimeZoneOptions: TimeZoneOption[] | null = null
+
 // Every zone the browser knows, so a typo cannot reach the server.
-const TIME_ZONES = Intl.supportedValuesOf('timeZone').map((zone) => ({ value: zone, label: zone.replace(/_/g, ' ') }))
+function getTimeZoneOptions(): TimeZoneOption[] {
+  if (!cachedTimeZoneOptions) {
+    cachedTimeZoneOptions = Intl.supportedValuesOf('timeZone').map((zone) => ({
+      value: zone,
+      label: zone.replace(/_/g, ' '),
+    }))
+  }
+  return cachedTimeZoneOptions
+}
 
 function countryName(code: string): string {
   return new Intl.DisplayNames([getLocale()], { type: 'region' }).of(code) ?? code
@@ -270,20 +282,30 @@ export function CompanyProfileCard() {
     onError: (err) => toastError(err),
   })
 
-  if (query.isPending) return null
+  if (query.isPending) {
+    return (
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">{t('settings:company.title')}</CardTitle>
+          <CardDescription>{t('settings:company.hint')}</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <Skeleton className="min-h-[340px] w-full" />
+        </CardContent>
+      </Card>
+    )
+  }
 
   const set = <K extends keyof CompanyProfile>(key: K, value: CompanyProfile[K]) =>
     setProfile((prev) => ({ ...prev, [key]: value }))
 
   return (
     <Card>
-      <CardContent className="space-y-5 pt-6">
-        <div>
-          <CardTitle className="text-base">{t('settings:company.title')}</CardTitle>
-          <p className="text-sm text-muted-foreground">
-            {t('settings:company.hint')}
-          </p>
-        </div>
+      <CardHeader>
+        <CardTitle className="text-base">{t('settings:company.title')}</CardTitle>
+        <CardDescription>{t('settings:company.hint')}</CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-5">
 
         <div className="grid gap-3 sm:grid-cols-2">
           <FieldRow id="company-name" label={t('settings:company.name')} value={profile.name} onChange={(v) => set('name', v)} />
@@ -416,7 +438,7 @@ export function CompanyProfileCard() {
             </div>
             <div className="space-y-1">
               <Label htmlFor="company-time-zone">{t('settings:company.timeZone')}</Label>
-              <Select id="company-time-zone" value={timeZone} options={TIME_ZONES} onValueChange={setTimeZone} />
+              <Select id="company-time-zone" value={timeZone} options={getTimeZoneOptions()} onValueChange={setTimeZone} />
             </div>
             <div className="space-y-1">
               <Label htmlFor="company-currency">{t('settings:company.currency')}</Label>

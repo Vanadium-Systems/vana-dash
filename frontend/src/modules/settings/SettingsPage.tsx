@@ -55,6 +55,8 @@ function MobileAppCard() {
   )
 }
 
+const SETTINGS_SETTLE_PREFIXES = ['settings', 'prospects', 'assistant', 'crypto', 'assets', 'native'] as const
+
 export function SettingsPage() {
   // Setările rămân ale firmei; ale omului sunt la „Profilul meu". Fiecare card are
   // funcționalitatea lui, deci un rol fără una nu vede un card gol (PLAN.md C2).
@@ -62,8 +64,8 @@ export function SettingsPage() {
   return (
     <div className="space-y-6">
       <PageHeader title={t('common:nav.settings')} />
-      <SettleIn className="space-y-6">
-        {can('setari.firma') ? <CompanyProfileCard /> : null}
+      {can('setari.firma') ? <CompanyProfileCard /> : null}
+      <SettleIn className="space-y-6" queryPrefixes={SETTINGS_SETTLE_PREFIXES}>
         {can('clienti.view') ? <ClientsSettings /> : null}
         {can('setari.joburi') ? <OpsJobsSettingsCard /> : null}
         {can('setari.joburi') ? <HostSecurityCard /> : null}

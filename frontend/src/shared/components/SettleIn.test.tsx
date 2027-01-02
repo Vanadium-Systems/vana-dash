@@ -51,3 +51,38 @@ it('does not wait forever for a slow request', async () => {
   await act(() => vi.advanceTimersByTimeAsync(1600))
   expect(busy()).toBe('false')
 })
+
+it('ignores unrelated fetching queries when queryPrefixes is provided', async () => {
+  let resolveScoped!: (value: string) => void
+
+  function UnrelatedGlobalQuery() {
+    useQuery({ queryKey: ['notifications', 'unread'], queryFn: () => new Promise<string>(() => {}) })
+    return null
+  }
+
+  function ScopedCard() {
+    const query = useQuery({
+      queryKey: ['settings', 'ops-jobs'],
+      queryFn: () => new Promise<string>((resolve) => (resolveScoped = resolve)),
+    })
+    return <p>{query.data ?? 'loading'}</p>
+  }
+
+  await act(async () => {
+    root.render(
+      <QueryClientProvider client={new QueryClient()}>
+        <UnrelatedGlobalQuery />
+        <SettleIn queryPrefixes={['settings']}>
+          <ScopedCard />
+        </SettleIn>
+      </QueryClientProvider>,
+    )
+  })
+
+  await act(() => vi.advanceTimersByTimeAsync(100))
+  expect(busy()).toBe('true')
+
+  resolveScoped('ready')
+  await act(() => vi.advanceTimersByTimeAsync(50))
+  expect(busy()).toBe('false')
+})
