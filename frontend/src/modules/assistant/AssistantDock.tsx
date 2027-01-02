@@ -140,13 +140,6 @@ export function AssistantDock() {
     setPendingConfirm(null)
   }
 
-  function resizeTextarea() {
-    const el = textareaRef.current
-    if (!el) return
-    el.style.height = 'auto'
-    el.style.height = `${Math.min(el.scrollHeight, 6 * 24)}px`
-  }
-
   async function changeModel(model: AssistantModel) {
     setCurrentModel(model.id)
     if (!conversationId) return
@@ -162,7 +155,6 @@ export function AssistantDock() {
     if (!text || isStreaming) return
     setMessages((msgs) => [...msgs, { id: crypto.randomUUID(), role: 'user', text, createdAt: new Date().toISOString() }])
     setInput('')
-    resizeTextarea()
     setIsStreaming(true)
     speed.reset()
     try {
@@ -315,15 +307,13 @@ export function AssistantDock() {
                 <Textarea
                   ref={textareaRef}
                   className="min-h-0 flex-1 resize-none overflow-hidden border-0 px-2 py-1 focus-visible:ring-0"
+                  auto
                   rows={1}
-                  placeholder={t('assistant:placeholder')}
+                  placeholder={t('assistant:dock.placeholder')}
                   value={input}
                   maxLength={INPUT_MAX_CHARS}
                   disabled={isStreaming || Boolean(pendingConfirm)}
-                  onChange={(e) => {
-                    setInput(e.target.value)
-                    resizeTextarea()
-                  }}
+                  onChange={(e) => setInput(e.target.value)}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter' && !e.shiftKey) {
                       e.preventDefault()

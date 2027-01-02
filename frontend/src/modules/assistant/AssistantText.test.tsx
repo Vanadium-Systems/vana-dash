@@ -35,4 +35,11 @@ describe('AssistantText', () => {
     expect(container.textContent).toContain('restul')
     expect(container.textContent).not.toContain('[[')
   })
+
+  it('keeps the bullets and the numbers of a list', () => {
+    act(() => root.render(<AssistantText text={'Two left:\n\n- Acme\n- Example\n\nThen:\n\n3. call\n4. write'} />))
+    expect(container.querySelector('ul')!.className).toContain('list-disc')
+    expect(container.querySelector('ol')!.className).toContain('list-decimal')
+    expect(container.querySelector('ol')!.start).toBe(3)
+  })
 })

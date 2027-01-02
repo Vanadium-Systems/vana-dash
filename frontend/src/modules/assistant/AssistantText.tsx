@@ -38,6 +38,10 @@ export function AssistantText({ text }: { text: string }) {
             key={i}
             remarkPlugins={[remarkGfm]}
             components={{
+              // Tailwind resets these: without the classes a list is a pile of lines with no bullets.
+              p: ({ children }) => <p className="my-2 first:mt-0 last:mb-0">{children}</p>,
+              ul: ({ children }) => <ul className="my-2 list-disc space-y-1 pl-5 first:mt-0 last:mb-0">{children}</ul>,
+              ol: ({ children, start }) => <ol start={start} className="my-2 list-decimal space-y-1 pl-5 first:mt-0 last:mb-0">{children}</ol>,
               a: ({ children, href }) => (
                 <a href={href} target="_blank" rel="noreferrer" className="underline underline-offset-2">
                   {children}

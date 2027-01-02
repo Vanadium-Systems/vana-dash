@@ -40,6 +40,7 @@
   "deleteNewConversation": "Delete the new conversation",
   "dock": {
     "title": "AI Assistant",
+    "placeholder": "Write a message…",
     "open": "Open assistant (Ctrl+J)",
     "close": "Close assistant",
     "openFull": "Open full view",
